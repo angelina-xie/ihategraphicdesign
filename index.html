@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>I Hate Graphic Design</title>
+
+  <!-- Pixel fonts from Google Fonts (needs an internet connection) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #202020;
+      overflow: hidden;
+    }
+
+    /* The font used by the title, PLAY and QUIT. JavaScript changes this. */
+    #screen {
+      --game-font: 'Silkscreen', 'Courier New', monospace;
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      font-family: var(--game-font);
+    }
+
+    /* ---------- Left black panel ---------- */
+    #menu {
+      flex: 0 0 55%;
+      background: #000;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding-left: 9%;
+    }
+
+    #title {
+      font-family: var(--game-font);
+      font-weight: 700;
+      font-size: min(5.2vw, 9vh);
+      line-height: 1.15;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 8vh;
+    }
+
+    #buttons {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1.2vh;
+    }
+
+    .menu-button {
+      font-family: var(--game-font);
+      font-weight: 700;
+      font-size: min(2.2vw, 4vh);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #fff;
+      background: transparent;
+      border: none;
+      padding: 0.3em 0.5em;
+      margin-left: -0.5em; /* keeps text lined up with the title */
+      cursor: pointer;
+    }
+
+    /* Highlight light grey when hovering PLAY or QUIT */
+    .menu-button:hover,
+    .menu-button:focus-visible {
+      background: #d9d9d9;
+      color: #000;
+      outline: none;
+    }
+
+    /* ---------- Right grey rectangles ---------- */
+    #swatches {
+      flex: 1;
+      display: flex;
+    }
+
+    .swatch {
+      flex: 1;
+      cursor: pointer;
+    }
+
+    .swatch:nth-child(1) { background: #1c1c1c; }
+    .swatch:nth-child(2) { background: #282828; }
+    .swatch:nth-child(3) { background: #4d4d4d; }
+    .swatch:nth-child(4) { background: #666666; }
+  </style>
+</head>
+<body>
+
+  <div id="screen">
+    <div id="menu">
+      <h1 id="title">I hate<br>graphic<br>design</h1>
+      <div id="buttons">
+        <button class="menu-button" id="play">Play</button>
+        <button class="menu-button" id="quit">Quit</button>
+      </div>
+    </div>
+
+    <div id="swatches">
+      <!-- Each rectangle has its own font. Edit data-font to change them. -->
+      <div class="swatch" data-font="'Comic Sans MS', 'Comic Sans', cursive"></div>
+      <div class="swatch" data-font="Papyrus, fantasy"></div>
+      <div class="swatch" data-font="Arial, Helvetica, sans-serif"></div>
+      <!-- Lightest grey: Courier -->
+      <div class="swatch" data-font="'Courier New', Courier, monospace"></div>
+    </div>
+  </div>
+
+  <script>
+    const screenEl = document.getElementById('screen');
+    const swatches = document.querySelectorAll('.swatch');
+    const defaultFont = "'Silkscreen', 'Courier New', monospace";
+
+    // Hover a rectangle -> change the font. Leave -> go back to the default font.
+    swatches.forEach(function (swatch) {
+      swatch.addEventListener('mouseenter', function () {
+        screenEl.style.setProperty('--game-font', swatch.dataset.font);
+      });
+      swatch.addEventListener('mouseleave', function () {
+        screenEl.style.setProperty('--game-font', defaultFont);
+      });
+    });
+
+    // Button actions (replace these with your own game code)
+    document.getElementById('play').addEventListener('click', function () {
+      console.log('Play clicked - start the game here');
+    });
+
+    document.getElementById('quit').addEventListener('click', function () {
+      console.log('Quit clicked');
+      window.close(); // browsers only allow this for windows opened by a script
+    });
+  </script>
+
+</body>
+</html>

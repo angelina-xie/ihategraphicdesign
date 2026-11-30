@@ -47,7 +47,7 @@
     #title {
       font-family: var(--game-font);
       font-weight: 700;
-      font-size: min(5.2vw, 9vh);
+      font-size: min(6.4vw, 10.8vh);
       line-height: 1.15;
       letter-spacing: 0.04em;
       text-transform: uppercase;
@@ -64,7 +64,7 @@
     .menu-button {
       font-family: var(--game-font);
       font-weight: 700;
-      font-size: min(2.2vw, 4vh);
+      font-size: min(2.8vw, 5vh);
       letter-spacing: 0.06em;
       text-transform: uppercase;
       color: #fff;
@@ -91,13 +91,13 @@
 
     .swatch {
       flex: 1;
-      cursor: pointer;
+      cursor: default; /* normal arrow, not a clickable hand */
     }
 
-    .swatch:nth-child(1) { background: #1c1c1c; }
-    .swatch:nth-child(2) { background: #282828; }
-    .swatch:nth-child(3) { background: #4d4d4d; }
-    .swatch:nth-child(4) { background: #666666; }
+    .swatch:nth-child(1) { background: #e93524; } /* red */
+    .swatch:nth-child(2) { background: #7bfb50; } /* green */
+    .swatch:nth-child(3) { background: #0615f4; } /* blue */
+    .swatch:nth-child(4) { background: #ffffff; } /* white */
   </style>
 </head>
 <body>
@@ -137,13 +137,19 @@
     });
 
     // Button actions (replace these with your own game code)
+    // PLAY -> go to the levels page (levels.html must be in the same folder)
     document.getElementById('play').addEventListener('click', function () {
-      console.log('Play clicked - start the game here');
+      window.location.href = 'levels.html';
     });
 
+    // QUIT -> close the tab. Browsers only allow this for tabs opened by a script,
+    // so if the tab refuses to close, it goes to a blank page instead.
     document.getElementById('quit').addEventListener('click', function () {
-      console.log('Quit clicked');
-      window.close(); // browsers only allow this for windows opened by a script
+      window.open('', '_self');
+      window.close();
+      setTimeout(function () {
+        window.location.href = 'about:blank';
+      }, 200);
     });
   </script>
 

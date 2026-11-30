@@ -76,9 +76,34 @@
       outline: 3px solid #fff;
       outline-offset: 4px;
     }
+
+    /* Back button (top left) */
+    #back {
+      position: fixed;
+      top: 4vh;
+      left: 3vw;
+      font-family: 'Silkscreen', 'Courier New', monospace;
+      font-weight: 700;
+      font-size: min(2vw, 3.6vh);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: #fff;
+      background: transparent;
+      padding: 0.3em 0.6em;
+    }
+
+    #back:hover,
+    #back:focus-visible {
+      background: #d9d9d9;
+      color: #000;
+      outline: none;
+    }
   </style>
 </head>
 <body>
+
+  <a id="back" href="index.html">&lt; Back</a>
 
   <h1>Levels</h1>
 
@@ -115,10 +140,13 @@
         button.style.color = '';
       });
 
-      // Level button actions (replace with your own level pages later)
+      // Level 1 opens level1.html. The other levels aren't built yet.
       button.addEventListener('click', function () {
-        console.log('Level ' + button.dataset.level + ' clicked');
-        // Example: window.location.href = 'level' + button.dataset.level + '.html';
+        if (button.dataset.level === '1') {
+          window.location.href = 'level1.html';
+        } else {
+          console.log('Level ' + button.dataset.level + ' is not built yet');
+        }
       });
     });
   </script>

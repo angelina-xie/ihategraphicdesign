@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Levels - I Hate Graphic Design</title>
+  <title>Levels - Graphic Design Is Killing Me</title>
 
   <!-- Same pixel font as the title screen (needs an internet connection) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -126,6 +126,9 @@
       { background: '#0615f4', text: '#ffffff' }  // blue
     ];
 
+    // Which page each level opens (add more here as you build them)
+    const levelPages = { 1: 'theconcept.html', 3: 'level3.html' };
+
     document.querySelectorAll('.level').forEach(function (button) {
       // Pick a random R, G or B each time the mouse enters the box
       button.addEventListener('mouseenter', function () {
@@ -140,10 +143,11 @@
         button.style.color = '';
       });
 
-      // Level 1 opens level1.html. The other levels aren't built yet.
+      // Levels that are built open their own page. The rest aren't built yet.
       button.addEventListener('click', function () {
-        if (button.dataset.level === '1') {
-          window.location.href = 'level1.html';
+        const page = levelPages[button.dataset.level];
+        if (page) {
+          window.location.href = page;
         } else {
           console.log('Level ' + button.dataset.level + ' is not built yet');
         }

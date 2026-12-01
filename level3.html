@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>The Grid - I Hate Graphic Design</title>
+  <title>The Grid - Graphic Design Is Killing Me</title>
 
   <!-- Same pixel font as the rest of the game (needs an internet connection) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -328,7 +328,9 @@
       #panels { display: none; }
     }
 
-    /* ---------- Pop-ups (how to play, win and lose screens) ---------- */
+    /* ================= POPUP STYLE (identical in every level) =================
+       Every pop-up (how to play, win, lose) has the same size, the same text sizes
+       and the same layout: text on the left in the middle, small lines centered at the bottom. */
     .overlay {
       position: fixed;
       inset: 0;
@@ -347,7 +349,21 @@
       background: #fff;
       color: #000;
       width: min(46vw, 95vh);
+      aspect-ratio: 1.57;
       padding: min(3vw, 5vh);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .box .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .box .main > :last-child {
+      margin-bottom: 0;
     }
 
     .box h2 {
@@ -364,39 +380,18 @@
       margin-bottom: 0.8em;
     }
 
-    .box p.small {
-      font-size: max(11px, min(1.05vw, 1.9vh));
-      text-align: center;
-      margin: 1.2em 0 0;
-    }
-
-    /* The "Dodge the grid." pop-up is exactly the same size as the level 1 instructions box.
-       .ghost is an invisible copy of the level 1 text that only holds the size. */
-    .introbox {
-      position: relative;
-    }
-
-    .introbox .ghost {
-      visibility: hidden;
-    }
-
-    .introbox .introtext {
-      position: absolute;
-      inset: 0;
-      padding: min(3vw, 5vh);
-      display: grid;
-      grid-template-rows: 1fr auto;
-    }
-
-    .introbox .introtext p.big {
-      align-self: center;
-    }
-
     .box p.big {
       font-size: min(4.4vw, 8vh);
       line-height: 1.15;
       margin-bottom: 0;
     }
+
+    .box p.small {
+      font-size: max(11px, min(1.05vw, 1.9vh));
+      text-align: center;
+      margin: 1.2em 0 0;
+    }
+    /* ================= END POPUP STYLE ================= */
   </style>
 </head>
 <body>
@@ -479,25 +474,20 @@
 
   <!-- How to play pop-up: only goes away when the player presses space -->
   <div id="intro" class="overlay">
-    <div class="box introbox">
-      <div class="ghost" aria-hidden="true">
-        <h2>How to play</h2>
-        <p>Use WASD to move</p>
-        <p>Use space to grab / let go</p>
-        <p>Words can only leave the brain if you drag them out</p>
-        <p class="small">Press space to start</p>
-      </div>
-      <div class="introtext">
+    <div class="box">
+      <div class="main">
         <p class="big">Dodge the grid.</p>
-        <p class="small">Press space to start</p>
       </div>
+      <p class="small">Press space to start</p>
     </div>
   </div>
 
   <!-- Win pop-up -->
   <div id="win" class="overlay hidden">
     <div class="box">
-      <h2>You did it.</h2>
+      <div class="main">
+        <h2>You did it.</h2>
+      </div>
       <p class="small">Press space for the next level</p>
       <p class="small">Press R to play again</p>
     </div>
@@ -506,8 +496,10 @@
   <!-- Lose pop-up -->
   <div id="lose" class="overlay hidden">
     <div class="box">
-      <h2>Whoops.</h2>
-      <p>Should've stayed in the grid.</p>
+      <div class="main">
+        <h2>Whoops.</h2>
+        <p>Should've stayed in the grid.</p>
+      </div>
       <p class="small">Press space to continue</p>
       <p class="small">Press R to play again</p>
     </div>

@@ -202,6 +202,7 @@
     </div>
   </div>
 
+  <script src="sfx.js"></script>
   <script>
     // ---------- Settings you can change ----------
     const TIME_LIMIT = 30;                  // seconds the player gets
@@ -593,7 +594,7 @@
         release();
       } else {
         const w = nearestWord();
-        if (w) { held = w; w.mode = 'held'; }
+        if (w) { held = w; w.mode = 'held'; SFX.pick(); }
       }
     }
 
@@ -632,10 +633,12 @@
           word.x = slot.x + slot.w / 2;
           word.y = slot.y + slot.h / 2;
           slot.filled = true;
+          SFX.lock();
           checkWin();
         } else {
           // Wrong word or wrong box: the box flashes red and the word zaps back into the brain
           slot.flash = 0.4;
+          SFX.wrong();
           sendBackToBrain(word);
         }
         return;
@@ -657,6 +660,7 @@
     function checkWin() {
       if (!slots.every(function (s) { return s.filled; })) return;
       state = 'won';
+      SFX.victory();
       endTime = performance.now();
       const left = formatTime(TIME_LIMIT * 1000 - (endTime - startTime));
       timeEl.textContent = left;
@@ -713,6 +717,7 @@
 
     // ---------- Exploding-word obstacles ----------
     function startBlastRound() {
+      SFX.fuse();
       const pool = words.filter(function (w) {
         return (w.mode === 'inside' || w.mode === 'out') && !w.fuse && TARGET.indexOf(w.text) < 0;
       });
@@ -739,6 +744,7 @@
         sparks.push({ x: w.x, y: w.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: rand(0.4, 0.8), size: fontSize * rand(0.12, 0.25) });
       }
       blastShake = Math.max(blastShake, 9);
+      SFX.boom(false);
       if (state === 'playing' && Math.hypot(player.x - w.x, player.y - w.y) < r * 0.9) killPlayer();
     }
 
@@ -752,6 +758,7 @@
         sparks.push({ x: player.x, y: player.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: rand(0.5, 1), size: fontSize * rand(0.12, 0.3) });
       }
       blastShake = 14;
+      SFX.boom(true);
     }
 
     function updateBlasts(dt) {
@@ -782,6 +789,7 @@
 
     function loseGame() {
       state = 'lost';
+      SFX.defeat();
       endTime = performance.now();
       held = null;
       timeEl.textContent = formatTime(0);
@@ -789,6 +797,7 @@
     }
 
     function startGame() {
+      SFX.start();
       state = 'playing';
       startTime = performance.now();
       introEl.classList.add('hidden');

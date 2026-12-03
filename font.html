@@ -173,6 +173,7 @@
   </div>
 
   <!-- Physics engine (Matter.js 0.19.0, MIT license) is included right here so the level works without extra files -->
+  <script src="sfx.js"></script>
   <script>
 /*!
  * matter-js 0.19.0 by @liabru
@@ -400,6 +401,7 @@
 
     // ---------- Game rules ----------
     function startGame() {
+      SFX.start();
       state = 'playing';
       introEl.classList.add('hidden');
     }
@@ -421,10 +423,12 @@
       sparksAt(player.position.x, player.position.y, 36, 420);
       Composite.remove(world, player);
       shake = 14;
+      SFX.crush();
     }
 
     function finishLose(title, caption) {
       state = 'lost';
+      SFX.defeat();
       endTime = performance.now();
       document.getElementById('loseTitle').textContent = title;
       document.getElementById('loseCaption').textContent = caption;
@@ -433,9 +437,21 @@
 
     function winGame() {
       state = 'won';
+      SFX.victory();
       endTime = performance.now();
       winEl.classList.remove('hidden');
     }
+
+    // Letters make a thud when they land (bigger letter = deeper, faster = louder)
+    Events.on(engine, 'collisionStart', function (e) {
+      e.pairs.forEach(function (p) {
+        [p.bodyA, p.bodyB].forEach(function (b) {
+          if (b.label !== 'letter') return;
+          const sp = b.speed || 0;
+          if (sp > 1.6 && b.velocity.y > 0.8) SFX.thud(sp, Math.sqrt(b.area || 2500));
+        });
+      });
+    });
 
     // A falling letter that lands on you from above squashes you
     Events.on(engine, 'collisionStart', function (e) {
@@ -509,9 +525,11 @@
         if (jumpBuffer > 0 && coyote > 0) {
           vy = -JUMP_SPEED;
           jumpBuffer = 0; coyote = 0;
+          SFX.jump();
         } else if (jumpBuffer > 0 && airJumps > 0) {          // a second jump in mid-air
           vy = -JUMP_SPEED * AIR_JUMP_POWER;
           jumpBuffer = 0; airJumps--;
+          SFX.jump2();
           sparksAt(player.position.x, player.position.y + PLAYER_SIZE / 2, 6, 120);
         } else if (!jumpHeld && vy < -3.5) {
           vy *= 0.82;                                  // let go of jump early = smaller hop

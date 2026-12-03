@@ -505,6 +505,7 @@
     </div>
   </div>
 
+  <script src="sfx.js"></script>
   <script>
     // ---------- Settings you can change ----------
     const COLS = 12, ROWS = 9;        // the grid on the canvas (in cells)
@@ -596,6 +597,7 @@
       L.len = L.orient === 'v' ? ROWS : COLS;
       if (!L.spans) L.spans = [[0, L.len]];
       lasers.push(L);
+      SFX.warn();
     }
 
     function phase(L) {
@@ -701,6 +703,7 @@
     // ---------- Hits, win and lose ----------
     // One hit and the layer is deleted
     function hit() {
+      SFX.hit();
       shake = 0.1;
       log('Delete Layer');
       loseGame();
@@ -708,17 +711,20 @@
 
     function winGame() {
       state = 'won';
+      SFX.victory();
       endTime = performance.now();
       winEl.classList.remove('hidden');
     }
 
     function loseGame() {
       state = 'lost';
+      SFX.defeat();
       endTime = performance.now();
       loseEl.classList.remove('hidden');
     }
 
     function startGame() {
+      SFX.start();
       state = 'playing';
       introEl.classList.add('hidden');
       log('Dodge');
@@ -754,7 +760,7 @@
       // Fired lasers hurt
       lasers.forEach(function (L) {
         if (phase(L) !== 'fire') return;
-        if (!L.fired) { L.fired = true; shake = Math.max(shake, 0.05); }
+        if (!L.fired) { L.fired = true; shake = Math.max(shake, 0.05); SFX.zap(); }
         if (state === 'playing' && touching(L)) hit();
       });
 

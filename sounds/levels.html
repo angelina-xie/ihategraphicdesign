@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Levels - Graphic Design Is Killing Me</title>
+
+  <!-- Same pixel font as the title screen (needs an internet connection) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: #000;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7vh;
+      padding: 4vh 0;
+      font-family: 'Silkscreen', 'Courier New', monospace;
+      color: #fff;
+      background: #000;
+    }
+
+    h1 {
+      font-weight: 700;
+      font-size: min(7vw, 12vh);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    #levels {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: min(2.2vw, 3vh);
+      width: min(86vw, 130vh);
+      container-type: inline-size; /* lets the box text scale with the grid width */
+    }
+
+    .level {
+      aspect-ratio: 4 / 2.6;
+      background: #000;
+      color: #fff;
+      border: 3px solid #fff;
+      padding: 4%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-family: 'Silkscreen', 'Courier New', monospace;
+      font-weight: 400;
+      font-size: min(1.8vw, 3vh);   /* fallback for older browsers */
+      font-size: 2.2cqw;            /* scales with the grid width */
+      line-height: 1.4;
+      text-transform: lowercase;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+
+    /* The hover color (red, green or blue) is set by the JavaScript below */
+    .level:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 4px;
+    }
+
+    /* Back button (top left) */
+    #back {
+      position: fixed;
+      top: 4vh;
+      left: 3vw;
+      font-family: 'Silkscreen', 'Courier New', monospace;
+      font-weight: 700;
+      font-size: min(2vw, 3.6vh);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: #fff;
+      background: transparent;
+      padding: 0.3em 0.6em;
+    }
+
+    #back:hover,
+    #back:focus-visible {
+      background: #d9d9d9;
+      color: #000;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+
+  <a id="back" href="title.html">&lt; Back</a>
+
+  <h1>Levels</h1>
+
+  <div id="levels">
+    <button class="level" data-level="1">the concept</button>
+    <button class="level" data-level="2">the proposal</button>
+    <button class="level" data-level="3">the grid</button>
+    <button class="level" data-level="4">the font</button>
+    <button class="level" data-level="5">the colors</button>
+    <button class="level" data-level="6">the alignment</button>
+    <button class="level" data-level="7">the revision</button>
+    <button class="level" data-level="8">the presentation</button>
+  </div>
+
+  <script src="sfx.js"></script>
+  <script>
+    // Hover colors: red, green or blue (same colors as the title screen)
+    const hoverColors = [
+      { background: '#e93524', text: '#000000' }, // red
+      { background: '#7bfb50', text: '#000000' }, // green
+      { background: '#0615f4', text: '#ffffff' }  // blue
+    ];
+
+    // Which page each level opens (add more here as you build them)
+    const levelPages = { 1: 'theconcept.html', 2: 'proposal.html', 3: 'thegrid.html', 4: 'font.html' };
+
+    document.querySelectorAll('.level').forEach(function (button) {
+      // Pick a random R, G or B each time the mouse enters the box
+      button.addEventListener('mouseenter', function () {
+        const pick = hoverColors[Math.floor(Math.random() * hoverColors.length)];
+        button.style.background = pick.background;
+        button.style.color = pick.text;
+      });
+
+      // Back to black with white text when the mouse leaves
+      button.addEventListener('mouseleave', function () {
+        button.style.background = '';
+        button.style.color = '';
+      });
+
+      // Levels that are built open their own page. The rest aren't built yet.
+      button.addEventListener('click', function () {
+        const page = levelPages[button.dataset.level];
+        if (page) {
+          window.location.href = page;
+        } else {
+          console.log('Level ' + button.dataset.level + ' is not built yet');
+        }
+      });
+    });
+  </script>
+
+</body>
+</html>

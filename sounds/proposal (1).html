@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Proposal - Graphic Design Is Killing Me</title>
+
+  <!-- Same pixel font as the rest of the game (needs an internet connection) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: 'Silkscreen', 'Courier New', monospace;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    /* ---------- Game canvas (road, professor and player are drawn here) ---------- */
+    #game {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ---------- Title and timer ---------- */
+    #header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 5vh 4vw 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    #goal {
+      font-weight: 700;
+      font-size: min(3.2vw, 5.6vh);
+      letter-spacing: 0.05em;
+      line-height: 1.1;
+    }
+
+    #timer {
+      display: flex;
+      align-items: center;
+      gap: 1.4vw;
+      font-weight: 700;
+      font-size: min(2.4vw, 4.2vh);
+      letter-spacing: 0.05em;
+    }
+
+    #timer svg {
+      width: min(3.6vw, 6.4vh);
+      height: auto;
+    }
+
+    /* ================= POPUP STYLE (identical in every level) =================
+       Every pop-up (how to play, win, lose) has the same size, the same text sizes
+       and the same layout: text on the left in the middle, small lines centered at the bottom. */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .box {
+      background: #fff;
+      color: #000;
+      width: min(46vw, 95vh);
+      aspect-ratio: 1.57;
+      padding: min(3vw, 5vh);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .box .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .box .main > :last-child {
+      margin-bottom: 0;
+    }
+
+    .box h2 {
+      font-size: min(3.4vw, 6vh);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.7em;
+    }
+
+    .box p {
+      font-size: min(1.9vw, 3.4vh);
+      font-weight: 700;
+      line-height: 1.4;
+      margin-bottom: 0.8em;
+    }
+
+    .box p.big {
+      font-size: min(4.4vw, 8vh);
+      line-height: 1.15;
+      margin-bottom: 0;
+    }
+
+    .box p.small {
+      font-size: max(11px, min(1.05vw, 1.9vh));
+      text-align: center;
+      margin: 1.2em 0 0;
+    }
+    /* ================= END POPUP STYLE ================= */
+  </style>
+</head>
+<body>
+
+  <canvas id="game"></canvas>
+
+  <!-- Title and timer -->
+  <div id="header">
+    <div id="goal">Avoid the professor's advice</div>
+    <div id="timer">
+      <span id="time">0:30.0</span>
+      <svg viewBox="0 0 48 56" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" aria-hidden="true">
+        <line x1="18" y1="4" x2="30" y2="4"></line>
+        <line x1="24" y1="4" x2="24" y2="10"></line>
+        <circle cx="24" cy="32" r="19"></circle>
+        <line x1="24" y1="32" x2="33" y2="22"></line>
+      </svg>
+    </div>
+  </div>
+
+  <!-- How to play pop-up: only goes away when the player presses space -->
+  <div id="intro" class="overlay">
+    <div class="box">
+      <div class="main">
+        <h2>Avoid the professor's advice</h2>
+        <p>Use A and D to change lanes and W to jump</p>
+      </div>
+      <p class="small">P.S. Tom said it was okay</p>
+      <p class="small">Press space to start</p>
+    </div>
+  </div>
+
+  <!-- Win pop-up -->
+  <div id="win" class="overlay hidden">
+    <div class="box">
+      <div class="main">
+        <h2>You did it.</h2>
+        <p>Proposal approved.</p>
+      </div>
+      <p class="small">Press space for the next level</p>
+      <p class="small">Press R to play again</p>
+    </div>
+  </div>
+
+  <!-- Lose pop-up -->
+  <div id="lose" class="overlay hidden">
+    <div class="box">
+      <div class="main">
+        <h2>Oh god.</h2>
+        <p>You need to revisit your concept.</p>
+      </div>
+      <p class="small">Press space to continue</p>
+      <p class="small">Press R to play again</p>
+    </div>
+  </div>
+
+  <script src="sfx.js"></script>
+  <script>
+    // ---------- Settings you can change ----------
+    const TIME_LIMIT = 30;               // seconds you have to survive
+    const LEVELS_PAGE = 'levels.html';
+    const NEXT_LEVEL_PAGE = 'levels.html';   // change this to the next level's page once it exists
+
+    // The professor's photo is stored right inside this file (so it works when you just double-click the page).
+    const PROFESSOR_IMAGE = 'data:image/jpeg;base64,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';
+    const PIXELATE = 0;                  // 0 = the normal photo. A number (like 44) makes it chunky pixels again
+    const PHOTO_GRAYSCALE = true;        // true = show the photo in black and white
+    const SOUND_FILES = [                // his voice recordings (they live in the "sounds" folder next to this file)
+      'sounds/critique01.mp3', 'sounds/critique02.mp3', 'sounds/critique03.mp3', 'sounds/critique04.mp3',
+      'sounds/critique05.mp3', 'sounds/critique06.mp3', 'sounds/critique07.mp3', 'sounds/critique08.mp3',
+      'sounds/critique09.mp3', 'sounds/critique10.mp3'
+    ];
+    const HIT_SOUND_FILE = '';           // optional sound for when you get hit, e.g. 'sounds/hit.mp3'
+
+    const SPEED_START = 650;             // how fast things come at you at the start...
+    const SPEED_END = 1000;               // ...and at the end
+    const GAP_START = 1.0, GAP_END = 0.7;   // seconds of rest between groups of critiques (start and end)
+    const CAR_EVERY_MIN = 4, CAR_EVERY_MAX = 4.7;   // a car with his photo comes every 4 to 5 seconds
+    const CAR_FIRST = 2.0;               // seconds before the first car
+    const SWERVE_SPEED = 2.6;            // how fast a car changes lanes (lanes per second)
+
+    // ---------- Setup ----------
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const timeEl = document.getElementById('time');
+    const introEl = document.getElementById('intro');
+    const winEl = document.getElementById('win');
+    const loseEl = document.getElementById('lose');
+
+    const FAR = 1500;                    // how far away things start
+    const CAMD = 300;                    // camera distance (bigger = flatter perspective)
+    const JUMP_TIME = 0.72;
+
+    let W = 0, H = 0, dpr = 1;
+    let cx = 0, horizonY = 0, groundY = 0, laneW = 0;
+    let state = 'intro';                 // 'intro' -> 'playing' -> 'won' / 'lost' ('dying' just after a hit)
+    let t = 0;                           // seconds of play
+    let endTime = 0, dyingAge = 0, shake = 0;
+    let speed = SPEED_START;
+    let scroll = 0;
+    let obstacles = [];
+    let sparks = [];
+    let spawnIn = 1.2;                   // seconds until the next group of critiques
+    let lastPattern = '';
+    const player = { lane: 0, x: 0, jump: -1 };   // lane = target lane (-1, 0, 1), x = smooth position
+
+    function rand(a, b) { return a + Math.random() * (b - a); }
+    function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+    function formatTime(ms) {
+      const tenths = Math.floor(Math.max(0, ms) / 100);
+      const m = Math.floor(tenths / 600);
+      const s = Math.floor(tenths / 10) % 60;
+      return m + ':' + String(s).padStart(2, '0') + '.' + (tenths % 10);
+    }
+
+    function resize() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      cx = W / 2;
+      horizonY = H * 0.3;
+      groundY = H * 0.84;                // where the player stands
+      laneW = Math.min(W * 0.2, H * 0.36);
+    }
+
+    // Perspective: dist 0 = where the player stands, bigger = further away
+    function kOf(dist) { return CAMD / (CAMD + dist); }
+    function yOf(k) { return horizonY + (groundY - horizonY) * k; }
+
+    // ---------- The professor's photo (turned into chunky black and white pixels) ----------
+    let photo = null;                    // canvas holding the processed photo
+    const img = new Image();
+    img.onload = function () {
+      const aspect = img.height / img.width;
+      if (!PIXELATE && !PHOTO_GRAYSCALE) { photo = img; return; }
+      const pw = PIXELATE || img.width, ph = Math.round(pw * aspect);
+      const c = document.createElement('canvas');
+      c.width = pw; c.height = ph;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, pw, ph);
+      const d = g.getImageData(0, 0, pw, ph);
+      for (let i = 0; i < d.data.length; i += 4) {
+        let v = 0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2];
+        if (PIXELATE) {
+          v = clamp((v - 128) * 1.5 + 128, 0, 255);     // more contrast
+          v = Math.round(v / 255 * 4) / 4 * 255;         // only 5 shades of grey
+        }
+        d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+      }
+      g.putImageData(d, 0, 0);
+      photo = c;
+    };
+    img.onerror = function () { photo = null; };
+    img.src = PROFESSOR_IMAGE;
+
+    // ---------- Sound ----------
+    let audioCtx = null;
+    const hitAudio = HIT_SOUND_FILE ? new Audio(HIT_SOUND_FILE) : null;
+    let voiceBag = [];                   // clips left to play (shuffled, so he doesn't repeat until he's used them all)
+    let talking = [];                    // clips playing right now, each tied to the car it belongs to
+    const MAX_TALKING = 2;
+
+    function unlockAudio() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {}
+    }
+
+    function blip(freq, len, type, vol) {      // simple fallback sound, used when there are no sound files
+      if (!audioCtx) return;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + len);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + len);
+    }
+
+    // A car starts talking as it comes into view, and gets louder as it drives toward you
+    function playVoice(car) {
+      if (!SOUND_FILES.length) { blip(rand(110, 150), 0.18, 'sawtooth', 0.05); return; }
+      if (!voiceBag.length) voiceBag = SOUND_FILES.slice().sort(function () { return Math.random() - 0.5; });
+      const src = voiceBag.pop();
+      if (talking.length >= MAX_TALKING) { const old = talking.shift(); old.audio.pause(); }   // (only matters for the one long clip)
+      const a = new Audio(src);
+      a.volume = 0.3;
+      const p = a.play(); if (p && p.catch) p.catch(function () {});
+      talking.push({ audio: a, car: car });
+    }
+
+    function updateVoices() {
+      talking = talking.filter(function (v) {
+        if (v.audio.ended || v.audio.paused && v.audio.currentTime > 0) return false;
+        const d = v.car.dist;
+        v.audio.volume = d > 0 ? clamp(0.25 + 0.75 * (1 - d / FAR), 0, 1) : clamp(1 + d / 500, 0.3, 1);   // louder as he gets close, a bit quieter once he has driven past
+        return true;
+      });
+    }
+
+    function stopVoices() { talking.forEach(function (v) { v.audio.pause(); }); talking = []; }
+
+    function playHit() {
+      if (hitAudio) { try { hitAudio.currentTime = 0; hitAudio.play().catch(function () {}); } catch (e) {} }
+      else { SFX.crash(); }
+    }
+
+    // ---------- Critiques coming at you ----------
+    // types: 'prof' (the professor, in one lane), 'slab' (a roadblock you can jump over)
+    function add(type, lane, dist, wide) {
+      const o = {
+        type: type, lane: lane, x: lane, target: lane, dist: dist, wide: !!wide,
+        phase: rand(0, 6.28), spoke: false, plan: []
+      };
+      obstacles.push(o);
+      return o;
+    }
+
+    function otherLanes(lane) { return [-1, 0, 1].filter(function (l) { return l !== lane; }); }
+
+    // Every pattern can be beaten: there is always a free lane, or something you can jump over.
+    // Cars (with his voice) are spaced out so you can hear each clip. Roadblocks fill the time in between.
+    const isCar = function (o) { return o.type !== 'slab'; };
+
+    const BLOCK_PATTERNS = {
+      single: function (d) { add('slab', pick([-1, 0, 1]), d); return 0.0; },
+      two: function (d) { const free = pick([-1, 0, 1]); otherLanes(free).forEach(function (l) { add('slab', l, d); }); return 0.0; },
+      wall: function (d) { [-1, 0, 1].forEach(function (l) { add('slab', l, d, true); }); return 0.35; },
+      slalom: function (d) {                    // blocks in a different lane every half second
+        let lane = pick([-1, 0, 1]);
+        for (let i = 0; i < 3; i++) { add('slab', lane, d + i * speed * 0.65); lane = pick(otherLanes(lane)); }
+        return 1.3;
+      },
+      doubleWall: function (d) {                // two walls in a row: jump, land, jump
+        [-1, 0, 1].forEach(function (l) { add('slab', l, d, true); add('slab', l, d + speed * 1.05, true); });
+        return 1.4;
+      },
+      gates: function (d) {                     // two blocks, then two more with the gap in another lane
+        const f1 = pick([-1, 0, 1]), f2 = pick(otherLanes(f1));
+        otherLanes(f1).forEach(function (l) { add('slab', l, d); });
+        otherLanes(f2).forEach(function (l) { add('slab', l, d + speed * 0.95); });
+        return 1.0;
+      }
+    };
+
+    const BLOCK_TAIL = { single: 0, two: 0, wall: 0.35, slalom: 1.3, doubleWall: 1.4, gates: 1.0 };   // seconds each roadblock group takes to fully arrive
+    let carIn = CAR_FIRST;               // seconds until the next car
+    let quietUntil = 0;                  // nothing new is sent until the current group has fully arrived (so a car never lands on top of a roadblock)
+
+    // A car with his photo. It swerves between lanes while it drives toward you, and the last swerve
+    // heads for the lane you are in. It always locks into its final lane in time to react.
+    function spawnCar() {
+      const l0 = pick([-1, 0, 1]);
+      const car = add('prof', l0, FAR);
+      const l1 = pick(otherLanes(l0));
+      const swerves = t < 7 ? 1 : 2;
+      car.plan.push({ at: Math.min(1450, speed * 2.4), lane: l1 });
+      if (swerves > 1) car.plan.push({ at: speed * 1.4, aim: true });   // always done swerving with time left to react
+      carIn = rand(CAR_EVERY_MIN, CAR_EVERY_MAX);
+      quietUntil = t + 0.9;
+    }
+
+    function spawnPattern() {
+      const progress = clamp(t / TIME_LIMIT, 0, 1);
+      const carNear = obstacles.some(function (o) { return o.type === 'prof' && o.dist > 100; });
+      const names = Object.keys(BLOCK_PATTERNS).filter(function (n) {
+        if (BLOCK_TAIL[n] + 0.9 > carIn) return false;       // must be finished before the next car is due
+        if (('block:' + n) === lastPattern) return false;
+        if (n === 'slalom' && t < 5) return false;
+        if (n === 'gates' && t < 6) return false;
+        if (n === 'doubleWall' && t < 9) return false;
+        if (carNear && (n === 'doubleWall' || n === 'wall')) return false;   // no jump-walls while a car is coming
+        return true;
+      });
+      if (!names.length) { spawnIn = carIn + 0.9; return; }   // not enough room before the next car: wait for it
+      const n = pick(names);
+      lastPattern = 'block:' + n;
+      const extra = BLOCK_PATTERNS[n](FAR);
+      quietUntil = t + extra + 0.9;
+      spawnIn = GAP_START + (GAP_END - GAP_START) * progress + extra + rand(0, 0.2);
+    }
+
+    // ---------- Game rules ----------
+    function startGame() {
+      unlockAudio();
+      SFX.start();
+      state = 'playing';
+      introEl.classList.add('hidden');
+    }
+
+    function sparksAt(x, y, n, sp) {
+      for (let i = 0; i < n; i++) {
+        const a = rand(0, Math.PI * 2), v = sp * rand(0.3, 1);
+        sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, age: 0, life: rand(0.5, 1), size: rand(4, 10) });
+      }
+    }
+
+    function playerScreenPos() {
+      const lift = jumpHeight() * H * 0.2;
+      return { x: cx + player.x * laneW, y: groundY - lift, ground: groundY };
+    }
+
+    function jumpHeight() {       // 0 on the ground, 1 at the top of a jump
+      if (player.jump < 0) return 0;
+      return Math.sin(Math.PI * clamp(player.jump / JUMP_TIME, 0, 1));
+    }
+
+    function hit() {
+      if (state !== 'playing') return;
+      state = 'dying';
+      dyingAge = 0;
+      endTime = performance.now();
+      const p = playerScreenPos();
+      sparksAt(p.x, p.y - H * 0.03, 36, 520);
+      shake = 16;
+      stopVoices();
+      playHit();
+    }
+
+    function winGame() {
+      state = 'won';
+      stopVoices();
+      SFX.victory();
+      endTime = performance.now();
+      timeEl.textContent = formatTime(0);
+      winEl.classList.remove('hidden');
+    }
+
+    function finishLose() {
+      state = 'lost';
+      SFX.defeat();
+      endTime = performance.now();
+      loseEl.classList.remove('hidden');
+    }
+
+    function update(dt) {
+      if (state === 'playing') {
+        t += dt;
+        const progress = clamp(t / TIME_LIMIT, 0, 1);
+        speed = SPEED_START + (SPEED_END - SPEED_START) * progress;
+        timeEl.textContent = formatTime((TIME_LIMIT - t) * 1000);
+
+        spawnIn -= dt;
+        carIn -= dt;
+        // keep new things at least 0.9 s apart so a car and a roadblock never arrive together
+        if (carIn <= 0 && TIME_LIMIT - t > 2.2) spawnCar();                // cars come on a steady beat; roadblocks are fitted around them
+        else if (spawnIn <= 0 && TIME_LIMIT - t > 3.2) { if (t > quietUntil) spawnPattern(); else spawnIn = 0.1; }   // nothing new right before the end
+        if (t >= TIME_LIMIT) { winGame(); return; }
+      }
+
+      if (state === 'playing' || state === 'dying') {
+        scroll = (scroll + speed * dt) % 260;
+        player.x += (player.lane - player.x) * Math.min(1, dt * 14);
+        if (player.jump >= 0) { player.jump += dt; if (player.jump > JUMP_TIME) player.jump = -1; }
+
+        obstacles.forEach(function (o) {
+          o.dist -= speed * dt;
+          // cars swerve between lanes as they come at you (each swerve is planned for a certain distance away)
+          if (o.type === 'prof') {
+            o.plan.forEach(function (step) {
+              if (!step.done && o.dist <= step.at) {
+                step.done = true;
+                o.target = step.aim ? clamp(Math.round(player.lane), -1, 1) : step.lane;   // "aim" = head for the lane you are in right now
+              }
+            });
+            const dx = o.target - o.x;
+            o.x += clamp(dx, -SWERVE_SPEED * dt, SWERVE_SPEED * dt);
+          } else o.x = o.lane;
+          // he speaks when he comes into view
+          if (!o.spoke && o.type !== 'slab' && o.dist < 1250) { o.spoke = true; if (state === 'playing') playVoice(o); }
+          // collisions
+          if (state === 'playing' && o.dist > -40 && o.dist < 34) {
+            const near = Math.abs(player.x - o.x) < 0.6;
+            if (near && (o.type !== 'slab' || jumpHeight() < 0.38)) hit();
+          }
+        });
+        obstacles = obstacles.filter(function (o) { return o.dist > -170; });
+      }
+
+      updateVoices();
+      sparks.forEach(function (p) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 1100 * dt; p.vx *= 0.985; });
+      sparks = sparks.filter(function (p) { return p.age < p.life; });
+      shake = Math.max(0, shake - 40 * dt);
+
+      if (state === 'dying') {
+        dyingAge += dt;
+        if (dyingAge >= 0.9) finishLose();
+      }
+    }
+
+    // ---------- Drawing ----------
+    function drawRoad() {
+      ctx.lineWidth = 2;
+      // lane edges
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      [-1.5, -0.5, 0.5, 1.5].forEach(function (b) {
+        const kf = kOf(FAR), kn = kOf(-150);
+        ctx.beginPath();
+        ctx.moveTo(cx + b * laneW * kf, yOf(kf));
+        ctx.lineTo(cx + b * laneW * kn, yOf(kn));
+        ctx.stroke();
+      });
+      // stripes rushing toward you (this is what makes it feel fast)
+      for (let d = -scroll; d < FAR; d += 260) {
+        const k = kOf(d);
+        ctx.strokeStyle = 'rgba(255,255,255,' + (0.1 + 0.3 * k) * clamp((FAR - d) / 400, 0, 1) + ')';
+        ctx.beginPath();
+        ctx.moveTo(cx - 1.5 * laneW * k, yOf(k));
+        ctx.lineTo(cx + 1.5 * laneW * k, yOf(k));
+        ctx.stroke();
+      }
+    }
+
+    function wrapText(text, maxChars) {
+      const words = text.split(' '); const lines = []; let cur = '';
+      words.forEach(function (w) {
+        if ((cur + ' ' + w).trim().length > maxChars && cur) { lines.push(cur); cur = w; }
+        else cur = (cur + ' ' + w).trim();
+      });
+      if (cur) lines.push(cur);
+      return lines;
+    }
+
+    // The professor, driving toward you in a car (his photo is in the windshield)
+    function drawCar(o, k, alpha) {
+      const gy = yOf(k), x = cx + o.x * laneW * k;
+      const cw = laneW * 0.9 * k, ch = cw * 0.95;
+      const bump = Math.sin(t * 38 + o.phase) * ch * 0.006;           // engine rumble
+      const lean = Math.sin(t * 3 + o.phase) * 0.012;
+      const lw = Math.max(2, cw * 0.025);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, gy + bump);
+      ctx.rotate(lean);
+
+      // tires
+      ctx.fillStyle = '#000'; ctx.strokeStyle = '#fff'; ctx.lineWidth = lw;
+      [-1, 1].forEach(function (s) {
+        ctx.fillRect(s * cw * 0.39 - cw * 0.07, -ch * 0.22, cw * 0.14, ch * 0.22);
+        ctx.strokeRect(s * cw * 0.39 - cw * 0.07, -ch * 0.22, cw * 0.14, ch * 0.22);
+      });
+
+      // low hood / bumper
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(-cw * 0.46, -ch * 0.4, cw * 0.92, ch * 0.24);
+      // cabin: a tall frame with a big windshield so his whole face shows
+      ctx.beginPath();
+      ctx.moveTo(-cw * 0.36, -ch * 0.4); ctx.lineTo(-cw * 0.3, -ch);
+      ctx.lineTo(cw * 0.3, -ch); ctx.lineTo(cw * 0.36, -ch * 0.4);
+      ctx.closePath(); ctx.fill();
+
+      // windshield with the professor's photo
+      const ww = cw * 0.52, wh = ch * 0.5, wx = -ww / 2, wy = -ch * 0.95;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(wx, wy, ww, wh);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip();
+      if (photo) {
+        ctx.imageSmoothingEnabled = !PIXELATE;
+        ctx.imageSmoothingQuality = 'high';
+        const iw = photo.width, ih = photo.height;
+        const scale = Math.max(ww / iw, wh / ih);                 // fill the windshield with the face
+        const dw = iw * scale, dh = ih * scale;
+        ctx.drawImage(photo, wx + (ww - dw) / 2, wy + (wh - dh) * 0.25, dw, dh);
+      } else {
+        ctx.fillStyle = '#fff'; ctx.fillRect(wx + ww * 0.3, wy + wh * 0.35, ww * 0.1, ww * 0.1); ctx.fillRect(wx + ww * 0.6, wy + wh * 0.35, ww * 0.1, ww * 0.1);
+      }
+      ctx.restore();
+
+      // headlights and grille on the low hood
+      ctx.fillStyle = '#000';
+      [-1, 1].forEach(function (s) { ctx.fillRect(s * cw * 0.32 - cw * 0.07, -ch * 0.37, cw * 0.14, ch * 0.1); });
+      ctx.fillStyle = '#fff';
+      [-1, 1].forEach(function (s) { ctx.fillRect(s * cw * 0.32 - cw * 0.04, -ch * 0.355, cw * 0.08, ch * 0.07); });
+      ctx.fillStyle = '#000';
+      for (let i = 0; i < 3; i++) ctx.fillRect(-cw * 0.13, -ch * 0.37 + i * ch * 0.03, cw * 0.26, ch * 0.012);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(-cw * 0.48, -ch * 0.18, cw * 0.96, ch * 0.07);
+      ctx.restore();
+    }
+
+    // A roadblock: striped barrier on two legs (jump over it)
+    function drawRoadblock(o, k, alpha) {
+      const gy = yOf(k), x = cx + o.x * laneW * k;
+      const w = (o.wide ? laneW * 0.98 : laneW * 0.9) * k;
+      const h = H * 0.075 * k, legH = H * 0.045 * k;
+      const by = gy - legH - h;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#fff';
+      [-1, 1].forEach(function (s) { ctx.fillRect(x + s * w * 0.4 - w * 0.025, gy - legH, w * 0.05, legH); });
+      ctx.fillRect(x - w / 2, by, w, h);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x - w / 2, by, w, h); ctx.clip();
+      ctx.strokeStyle = '#000'; ctx.lineWidth = Math.max(2, h * 0.3);
+      const step = h * 0.7;
+      for (let sx = x - w / 2 - h; sx < x + w / 2 + h; sx += step) {
+        ctx.beginPath(); ctx.moveTo(sx, by + h); ctx.lineTo(sx + h, by); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, h * 0.06);
+      ctx.strokeRect(x - w / 2, by, w, h);
+      ctx.restore();
+    }
+
+    function drawPlayer() {
+      const p = playerScreenPos(), s = H * 0.075;
+      // shadow on the ground (shrinks as you jump)
+      const sh = 1 - jumpHeight() * 0.5;
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(p.x - s * 0.5 * sh, p.ground - s * 0.08, s * sh, s * 0.16);
+      if (state === 'playing' || state === 'won') {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(p.x - s / 2, p.y - s, s, s);
+      }
+    }
+
+    function draw() {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+      drawRoad();
+
+      const list = obstacles.slice().sort(function (a, b) { return b.dist - a.dist; });   // far first
+      let playerDone = false;
+      list.forEach(function (o) {
+        if (!playerDone && o.dist <= 0) { drawPlayer(); playerDone = true; }   // things that already passed you draw over you
+        const k = kOf(o.dist), alpha = clamp((FAR - o.dist) / 320, 0, 1);
+        if (o.type === 'slab') drawRoadblock(o, k, alpha); else drawCar(o, k, alpha);
+      });
+      if (!playerDone) drawPlayer();
+
+      sparks.forEach(function (p) {
+        ctx.globalAlpha = 1 - p.age / p.life;
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    // ---------- Main loop ----------
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (state !== 'lost' && state !== 'won') update(dt);
+      else { shake = Math.max(0, shake - 40 * dt); }
+      draw();
+      requestAnimationFrame(frame);
+    }
+
+    // ---------- Keyboard ----------
+    window.addEventListener('keydown', function (e) {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (state === 'intro') startGame();
+        else if (state === 'playing') { if (player.jump < 0) { player.jump = 0; SFX.jump(); } }
+        else if ((state === 'won' || state === 'lost') && performance.now() - endTime > 700) {
+          window.location.href = (state === 'won') ? NEXT_LEVEL_PAGE : LEVELS_PAGE;
+        }
+        return;
+      }
+      if (e.code === 'KeyR' && (state === 'won' || state === 'lost')) { window.location.reload(); return; }
+      if (state !== 'playing' || e.repeat) return;
+      const laneBefore = player.lane;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') player.lane = Math.max(-1, player.lane - 1);
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') player.lane = Math.min(1, player.lane + 1);
+      if (player.lane !== laneBefore) SFX.swish();
+      if ((e.code === 'KeyW' || e.code === 'ArrowUp') && player.jump < 0) { player.jump = 0; SFX.jump(); }
+      if (e.code.indexOf('Arrow') === 0) e.preventDefault();
+    });
+
+    window.addEventListener('resize', resize);
+
+    // ---------- Start (waits for the pixel font so the text is measured correctly) ----------
+    function init() {
+      resize();
+      last = performance.now();
+      requestAnimationFrame(frame);
+    }
+
+    const fontLoad = (document.fonts && document.fonts.load) ? document.fonts.load('20px Silkscreen') : Promise.resolve();
+    const fontTimeout = new Promise(function (resolve) { setTimeout(resolve, 2500); });
+    Promise.race([fontLoad, fontTimeout]).catch(function () {}).then(init);
+  </script>
+
+</body>
+</html>

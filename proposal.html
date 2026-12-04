@@ -264,6 +264,7 @@
     let endTime = 0, dyingAge = 0, shake = 0;
     let speed = SPEED_START;
     let scroll = 0;
+    let travel = 0;                      // total distance driven (so the trees along the road stay put)
     let obstacles = [];
     let sparks = [];
     let spawnIn = 1.2;                   // seconds until the next group of critiques
@@ -531,6 +532,7 @@
 
       if (state === 'playing' || state === 'dying') {
         scroll = (scroll + speed * dt) % 260;
+        travel += speed * dt;
         player.x += (player.lane - player.x) * Math.min(1, dt * 14);
         if (player.jump >= 0) { player.jump += dt; if (player.jump > JUMP_TIME) player.jump = -1; }
 
@@ -590,6 +592,54 @@
         ctx.lineTo(cx + 1.5 * laneW * k, yOf(k));
         ctx.stroke();
       }
+    }
+
+    // ---------- Pixel trees along the road (same red / green / blue as the title screen) ----------
+    const TREE_COLORS = ['#e93524', '#7bfb50', '#0615f4'];
+    const TREE_SPACING = 330;            // distance between trees on each side
+    const TREE_PIXELS = [                // the tree, one # = one chunky pixel
+      '....#....',
+      '...###...',
+      '..#####..',
+      '...###...',
+      '..#####..',
+      '.#######.',
+      '...###...',
+      '.#######.',
+      '#########',
+      '....#....',
+      '....#....'
+    ];
+    function treeHash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+    function drawTrees() {
+      const first = Math.floor((travel - 150) / TREE_SPACING);
+      const last = Math.ceil((travel + FAR) / TREE_SPACING);
+      const trees = [];
+      for (let n = first; n <= last; n++) {
+        [-1, 1].forEach(function (side) {
+          const h = treeHash(n * 2 + (side > 0 ? 1 : 0));
+          const dist = n * TREE_SPACING + (side > 0 ? 0 : TREE_SPACING / 2) + h * 90 - travel;
+          if (dist < -150 || dist > FAR) return;
+          trees.push({ dist: dist, side: side, h: h, color: TREE_COLORS[Math.floor(treeHash(n * 7 + side) * 3)] });
+        });
+      }
+      trees.sort(function (a, b) { return b.dist - a.dist; });      // far first
+      trees.forEach(function (tr) {
+        const k = kOf(tr.dist);
+        const u = Math.max(1, Math.round(laneW * 0.1 * k));         // size of one chunky pixel
+        const rows = TREE_PIXELS.length, cols = TREE_PIXELS[0].length;
+        const x0 = Math.round(cx + tr.side * (2.4 + tr.h * 1.6) * laneW * k - cols * u / 2);
+        const y0 = Math.round(yOf(k) - rows * u);
+        ctx.globalAlpha = clamp((FAR - tr.dist) / 320, 0, 1);
+        ctx.fillStyle = tr.color;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (TREE_PIXELS[r][c] === '#') ctx.fillRect(x0 + c * u, y0 + r * u, u, u);
+          }
+        }
+      });
+      ctx.globalAlpha = 1;
     }
 
     function wrapText(text, maxChars) {
@@ -702,6 +752,7 @@
       if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
 
       drawRoad();
+      drawTrees();
 
       const list = obstacles.slice().sort(function (a, b) { return b.dist - a.dist; });   // far first
       let playerDone = false;

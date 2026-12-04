@@ -133,7 +133,7 @@
 
     // ----- level 3: the grid -----
     warn: function () { if (!gate('warn', 180)) return; tone(880, 0.06, 'square', 0.05); },
-    zap: function () { if (!gate('zap', 90)) return; noise(0.22, 0.2, 6000, 300); tone(1400, 0.12, 'sawtooth', 0.06, 200); },
+    zap: function () { if (!gate('zap', 90)) return; noise(0.22, 0.45, 6000, 300); tone(1400, 0.12, 'sawtooth', 0.14, 200); },
     hit: function () { noise(0.3, 0.4, 2500, 150); tone(160, 0.25, 'sawtooth', 0.2, 50); },
 
     // ----- level 4: the font -----

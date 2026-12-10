@@ -6,7 +6,7 @@
   <title>Graphic Design Is Killing Me</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=Luckiest+Guy&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
@@ -17,14 +17,15 @@
 
     /* Small mute button, bottom right (or press M) */
     #mute {
-      position: fixed; right: 14px; bottom: 14px; z-index: 10;
-      width: 34px; height: 34px;
-      font-family: 'VT323', 'Courier New', monospace; font-weight: 700; font-size: 14px;
-      color: #fff; background: #000; border: 2px solid #fff;
-      opacity: 0.55; cursor: pointer;
+      position: fixed; right: 16px; bottom: 16px; z-index: 10;
+      width: 46px; height: 46px; padding: 0;
+      font-family: 'Luckiest Guy', 'VT323', 'Courier New', monospace; font-size: 24px; line-height: 1;
+      color: #fff; background: #0615f4; border: 3px solid #000; border-bottom-width: 6px;
+      box-shadow: 0 0 0 2px #fff;
+      opacity: 0.9; cursor: pointer;
     }
-    #mute:hover { opacity: 1; }
-    #mute.off { color: #888; border-color: #888; text-decoration: line-through; }
+    #mute:hover { opacity: 1; background: #7bfb50; color: #000; }
+    #mute.off { background: #e93524; color: #fff; text-decoration: line-through; }
   </style>
 </head>
 <body>

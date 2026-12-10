@@ -5,141 +5,243 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Graphic Design Is Killing Me</title>
 
-  <!-- Pixel fonts from Google Fonts (needs an internet connection) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Rye&family=Chewy&family=Bowlby+One&family=Creepster&family=Rubik+Mono+One&family=Bangers&display=swap" rel="stylesheet">
 
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
 
     html, body {
       width: 100%;
       height: 100%;
-      background: #202020;
+      background: #000;
       overflow: hidden;
+      font-family: 'Luckiest Guy', 'Comic Sans MS', 'Comic Sans', cursive;
     }
 
-    /* The font used by the title, PLAY and QUIT. JavaScript changes this. */
+    /* One unit that scales with the window (fits both wide and tall screens) */
     #screen {
-      --game-font: 'VT323', 'Courier New', monospace;
-      display: flex;
+      --u: min(1vw, 1.7vh);
+      position: relative;
       width: 100vw;
       height: 100vh;
-      font-family: var(--game-font);
-    }
-
-    /* ---------- Left black panel ---------- */
-    #menu {
-      flex: 0 0 55%;
-      background: #000;
-      color: #fff;
       display: flex;
       flex-direction: column;
+      align-items: center;
       justify-content: center;
-      padding-left: 9%;
     }
 
-    #title {
-      font-family: var(--game-font);
-      font-weight: 700;
-      font-size: min(5.2vw, 8.8vh);
-      line-height: 1.15;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      margin-bottom: 8vh;
+    /* ---------- The title ---------- */
+    #title { text-align: center; line-height: 1; user-select: none; }
+    .row { display: flex; justify-content: center; align-items: center; white-space: nowrap; }
+    .row { line-height: 0.86; }
+    .row.big   { font-size: calc(var(--u) * 10); }
+    .row.small { font-size: calc(var(--u) * 8.5); margin: calc(var(--u) * -1.1) 0 calc(var(--u) * -0.2); position: relative; z-index: 2; }
+    .row.huge  { font-size: calc(var(--u) * 14.5); }
+    .gap { display: inline-block; width: 0.28em; }
+
+    /* Every letter: .l holds its place and tilt, .g is the letter itself.
+       Color + a 3D block built from stacked shadows + a black outline for legibility. */
+    .l {
+      display: inline-block;
+      margin: 0 0.07em;
+      transform: translateY(var(--y)) rotate(var(--r));
+    }
+    .g {
+      display: inline-block;
+      color: var(--c);
+      text-shadow:
+        0.008em 0.008em 0 #000, 0.012em 0.012em 0 var(--d), 0.024em 0.024em 0 var(--d), 0.036em 0.036em 0 var(--d),
+        0.048em 0.048em 0 var(--d), 0.060em 0.060em 0 var(--d), 0.072em 0.072em 0 var(--d),
+        0.084em 0.084em 0 var(--d), 0.096em 0.096em 0 var(--d), 0.108em 0.108em 0 var(--d),
+        0.120em 0.120em 0 var(--d), 0.132em 0.132em 0 var(--d), 0.144em 0.144em 0 var(--d),
+        0.16em 0.16em 0.04em rgba(0, 0, 0, 0.7);
+      /* black outline around the whole letter, 3D side included */
+      filter: drop-shadow(0.009em 0 0 #000) drop-shadow(-0.009em 0 0 #000)
+              drop-shadow(0 0.009em 0 #000) drop-shadow(0 -0.009em 0 #000);
+      transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+      animation: pulse 2.6s ease-in-out infinite;
+      animation-delay: var(--t);
+    }
+    /* breathing: a tiny grow and shrink (uses the separate "scale" property so hover can still use transform) */
+    @keyframes pulse {
+      0%, 100% { scale: 1; }
+      50%      { scale: 1.05; }
+    }
+    /* hovering is handled in the script below: the letter under the mouse shrinks, its neighbors shrink a little less */
+
+    /* ---------- Stars ---------- */
+    .star {
+      position: absolute;
+      width: calc(var(--u) * var(--s));
+      height: calc(var(--u) * var(--s));
+      left: calc(50% + var(--u) * var(--x));
+      top: calc(50% + var(--u) * var(--y));
+      transform: rotate(var(--r));
+      animation: spin 5s ease-in-out infinite;
+      animation-delay: var(--t);
+    }
+    .star::before, .star::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+    }
+    .star::before { background: var(--d); transform: translate(8%, 8%); }
+    .star::after  { background: var(--c); }
+    @keyframes spin {
+      0%, 100% { transform: rotate(var(--r)) scale(1); }
+      50%      { transform: rotate(calc(var(--r) + 10deg)) scale(1.08); }
     }
 
+    /* ---------- Buttons ---------- */
     #buttons {
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      gap: 1.2vh;
+      align-items: center;
+      gap: calc(var(--u) * 1.6);
+      margin-top: calc(var(--u) * 1.4);
     }
-
     .menu-button {
-      font-family: var(--game-font);
+      font-family: 'Comic Sans MS', 'Comic Sans', 'Chalkboard SE', cursive;
       font-weight: 700;
-      font-size: min(2.8vw, 5vh);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: #fff;
-      background: transparent;
-      border: none;
-      padding: 0.3em 0.5em;
-      margin-left: -0.5em; /* keeps text lined up with the title */
       cursor: pointer;
+      text-align: center;
+      line-height: 1;
+      border: calc(var(--u) * 0.3) solid #b9b9b9;
+      border-bottom-width: calc(var(--u) * 1.1);
+      padding: calc(var(--u) * 0.5) 0 calc(var(--u) * 0.2);
+      letter-spacing: 0.04em;
+      transform: rotate(-1.2deg);
+      transition: transform 0.12s ease, filter 0.12s ease;
     }
+    .menu-button:hover { transform: rotate(-1.2deg) scale(1.07); filter: brightness(1.12); }
+    .menu-button:active { transform: rotate(-1.2deg) scale(0.97) translateY(calc(var(--u) * 0.4)); }
+    .menu-button:focus-visible { outline: calc(var(--u) * 0.3) solid #fff; outline-offset: calc(var(--u) * 0.3); }
 
-    /* Highlight light grey when hovering PLAY or QUIT */
-    .menu-button:hover,
-    .menu-button:focus-visible {
-      background: #d9d9d9;
-      color: #000;
-      outline: none;
+    #play {
+      width: calc(var(--u) * 30);
+      font-size: calc(var(--u) * 5.6);
+      background: #0615f4;
+      color: #ffffff;
+      border-bottom-color: #020a7a;
     }
-
-    /* ---------- Right grey rectangles ---------- */
-    #swatches {
-      flex: 1;
-      display: flex;
+    #quit {
+      width: calc(var(--u) * 20);
+      font-size: calc(var(--u) * 3.8);
+      background: #e93524;
+      color: #ffffff;
+      border-bottom-color: #7a0f08;
+      transform: rotate(0.8deg);
     }
+    #quit:hover { transform: rotate(0.8deg) scale(1.07); }
+    #quit:active { transform: rotate(0.8deg) scale(0.97) translateY(calc(var(--u) * 0.4)); }
 
-    .swatch {
-      flex: 1;
-      cursor: default; /* normal arrow, not a clickable hand */
+    @media (prefers-reduced-motion: reduce) {
+      .g, .star { animation: none; }
     }
-
-    .swatch:nth-child(1) { background: #e93524; } /* red */
-    .swatch:nth-child(2) { background: #7bfb50; } /* green */
-    .swatch:nth-child(3) { background: #0615f4; } /* blue */
-    .swatch:nth-child(4) { background: #ffffff; } /* white */
   </style>
 </head>
 <body>
 
   <div id="screen">
-    <div id="menu">
-      <h1 id="title">Graphic<br>design is<br>killing me</h1>
-      <div id="buttons">
-        <button class="menu-button" id="play">Play</button>
-        <button class="menu-button" id="quit">Quit</button>
-      </div>
-    </div>
+    <h1 id="title" aria-label="Graphic Design Is Killing Me"></h1>
 
-    <div id="swatches">
-      <!-- Each rectangle has its own font. Edit data-font to change them. -->
-      <div class="swatch" data-font="'Comic Sans MS', 'Comic Sans', cursive"></div>
-      <div class="swatch" data-font="Papyrus, fantasy"></div>
-      <div class="swatch" data-font="Arial, Helvetica, sans-serif"></div>
-      <!-- Lightest grey: Courier -->
-      <div class="swatch" data-font="'Courier New', Courier, monospace"></div>
+
+    <div id="buttons">
+      <button class="menu-button" id="play">PLAY</button>
+      <button class="menu-button" id="quit">QUIT</button>
     </div>
   </div>
 
   <script src="sfx.js"></script>
   <script>
-    const screenEl = document.getElementById('screen');
-    const swatches = document.querySelectorAll('.swatch');
-    const defaultFont = "'VT323', 'Courier New', monospace";
+    // ---------- Letter colors (main color, dark side color) ----------
+    const COLORS = {
+      red:     ['#e93524', '#7a0f08'],
+      green:   ['#7bfb50', '#1f7a10'],
+      blue:    ['#0615f4', '#020a7a'],
+      white:   ['#ffffff', '#6a6a6a']
+    };
 
-    // Hover a rectangle -> change the font. Leave -> go back to the default font.
-    swatches.forEach(function (swatch) {
-      swatch.addEventListener('mouseenter', function () {
-        screenEl.style.setProperty('--game-font', swatch.dataset.font);
+    // Each row of the title: the words and the color of every letter.
+    // "arc" bends the row (bigger = more curved).
+    const ROWS = [
+      { cls: 'big',   arc: 1.0, words: [
+          { text: 'GRAPHIC', colors: ['red', 'green', 'blue', 'red', 'green', 'blue', 'red'] },
+          { text: 'DESIGN',  colors: ['green', 'blue', 'red', 'green', 'blue', 'red'] } ] },
+      { cls: 'small', arc: 0,   words: [
+          { text: 'IS', colors: ['white', 'white'] } ] },
+      { cls: 'huge',  arc: -0.7, words: [
+          { text: 'KILLING', colors: ['blue', 'red', 'green', 'blue', 'red', 'green', 'blue'] },
+          { text: 'ME',      colors: ['red', 'green'] } ] }
+    ];
+
+    // Small hand-set tilts so the letters look tossed rather than perfectly straight
+    const TILTS = [-4, 3, -2, 5, -3, 2, -5, 4, -1, 3, -4, 2, -3, 5, -2, 4];
+    const UGLY_FONTS = ["'Luckiest Guy'", "'Chewy'", "'Bangers'"];
+    let fontIdx = 0;
+
+    const title = document.getElementById('title');
+    let n = 0;
+    ROWS.forEach(function (row) {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'row ' + row.cls;
+      const total = row.words.reduce(function (a, w) { return a + w.text.length; }, 0);
+      let index = 0;
+      row.words.forEach(function (word, wi) {
+        if (wi > 0) { const g = document.createElement('span'); g.className = 'gap'; rowEl.appendChild(g); }
+        word.text.split('').forEach(function (ch, i) {
+          const t = (index - (total - 1) / 2) / ((total - 1) / 2 || 1);        // -1 (left) to 1 (right)
+          const col = COLORS[word.colors[i]];
+          const span = document.createElement('span');
+          span.className = 'l';
+          const glyph = document.createElement('span');
+          glyph.className = 'g';
+          glyph.textContent = ch;
+          // C and I always use the sturdy base font so they stay clean and readable
+          const pick = UGLY_FONTS[fontIdx++ % UGLY_FONTS.length];
+          glyph.style.fontFamily = ((ch === 'C' || ch === 'I' || ch === 'G' || ch === 'R') ? "'Luckiest Guy'" : pick) + ", 'Luckiest Guy', cursive";
+          span.appendChild(glyph);
+          span.style.setProperty('--c', col[0]);
+          span.style.setProperty('--d', col[1]);
+          span.style.setProperty('--r', (t * 7 * row.arc + TILTS[n % TILTS.length]) + 'deg');
+          span.style.setProperty('--y', (t * t * 0.09 * row.arc) + 'em');
+          span.style.setProperty('--t', (-(n * 0.23)) + 's');
+          rowEl.appendChild(span);
+          index++; n++;
+        });
       });
-      swatch.addEventListener('mouseleave', function () {
-        screenEl.style.setProperty('--game-font', defaultFont);
-      });
+      title.appendChild(rowEl);
     });
 
-    // Button actions (replace these with your own game code)
+    // ---------- Hover: the letters near the mouse shrink smoothly (closest the most) ----------
+    const HOVER_SHRINK = 0.45;     // how much the letter right under the mouse shrinks (0.45 = down to 55%)
+    const HOVER_REACH = 0.8;       // how far the effect spreads to the neighbors (bigger = wider)
+    const glyphs = Array.prototype.slice.call(document.querySelectorAll('.l'));
+    let mouse = null, queued = false;
+
+    function applyHover() {
+      queued = false;
+      glyphs.forEach(function (l) {
+        const r = l.getBoundingClientRect();
+        let s = 1;
+        if (mouse) {
+          const dx = mouse.x - (r.left + r.width / 2), dy = mouse.y - (r.top + r.height / 2);
+          const reach = r.height * HOVER_REACH;
+          s = 1 - HOVER_SHRINK * Math.exp(-(dx * dx + dy * dy) / (reach * reach));
+        }
+        l.firstChild.style.transform = 'scale(' + s.toFixed(3) + ')';
+      });
+    }
+    function queue() { if (!queued) { queued = true; requestAnimationFrame(applyHover); } }
+    window.addEventListener('pointermove', function (e) { mouse = { x: e.clientX, y: e.clientY }; queue(); });
+    document.documentElement.addEventListener('pointerleave', function () { mouse = null; queue(); });
+
     // PLAY -> go to the levels page (levels.html must be in the same folder)
     document.getElementById('play').addEventListener('click', function () {
+      if (window.SFX) SFX.start();
       window.location.href = 'levels.html';
     });
 

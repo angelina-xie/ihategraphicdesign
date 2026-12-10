@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Presentation - Graphic Design Is Killing Me</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+      font-family: 'VT323', 'Courier New', monospace;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    #app { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+
+    #header {
+      flex: none;
+      height: 10vh;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 min(4vw, 6vh);
+    }
+    #goal { font-weight: 700; font-size: min(3.2vw, 5.6vh); letter-spacing: 0.06em; }
+    #timerBox { display: flex; align-items: center; gap: 0.7em; font-weight: 700; font-size: min(2.8vw, 5vh); letter-spacing: 0.06em; }
+    #timerBox svg { width: 1.4em; height: 1.6em; }
+
+    #stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 16px 16px;
+    }
+    #game { display: block; background: #fff; }
+
+    /* ================= POPUP STYLE (identical in every level) =================
+       Every pop-up (how to play, win, lose) has the same size, the same text sizes
+       and the same layout: text on the left in the middle, small lines centered at the bottom. */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .box {
+      background: #fff;
+      color: #000;
+      width: min(46vw, 95vh);
+      aspect-ratio: 1.57;
+      padding: min(3vw, 5vh);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .box .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .box .main > :last-child {
+      margin-bottom: 0;
+    }
+
+    .box h2 {
+      font-size: min(4vw, 7vh);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.7em;
+    }
+
+    .box p {
+      font-size: min(2.4vw, 4.2vh);
+      font-weight: 700;
+      line-height: 1.4;
+      margin-bottom: 0.8em;
+    }
+
+    .box p.big {
+      font-size: min(5.2vw, 9vh);
+      line-height: 1.15;
+      margin-bottom: 0;
+    }
+
+    .box p.small {
+      font-size: max(13px, min(1.4vw, 2.5vh));
+      text-align: center;
+      margin: 1.2em 0 0;
+    }
+    /* ================= END POPUP STYLE ================= */
+  </style>
+</head>
+<body>
+
+  <div id="app">
+    <div id="header">
+      <div id="goal">Survive the slides</div>
+      <div id="timerBox">
+        <span id="time">0:30.0</span>
+        <svg viewBox="0 0 48 56" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" aria-hidden="true">
+          <line x1="18" y1="4" x2="30" y2="4"></line>
+          <line x1="24" y1="4" x2="24" y2="10"></line>
+          <circle cx="24" cy="32" r="19"></circle>
+          <line x1="24" y1="32" x2="33" y2="22"></line>
+        </svg>
+      </div>
+    </div>
+    <div id="stage"><canvas id="game"></canvas></div>
+  </div>
+
+  <div id="intro" class="overlay">
+    <div class="box">
+      <div class="main">
+        <p class="big">Survive the slides.</p>
+      </div>
+      <p class="small">Use WASD to move</p>
+      <p class="small">Press space to start</p>
+    </div>
+  </div>
+
+  <div id="win" class="overlay hidden">
+    <div class="box">
+      <div class="main">
+        <h2>You did it.</h2>
+        <p>Presentation approved.</p>
+      </div>
+      <p class="small">Press space for the next level</p>
+      <p class="small">Press R to play again</p>
+    </div>
+  </div>
+
+  <div id="lose" class="overlay hidden">
+    <div class="box">
+      <div class="main">
+        <h2>Whoops.</h2>
+        <p>Death by slideshow.</p>
+      </div>
+      <p class="small">Press space to continue</p>
+      <p class="small">Press R to play again</p>
+    </div>
+  </div>
+
+  <script src="sfx.js"></script>
+  <script>
+    // ---------- Settings you can change ----------
+    const COLS = 12, ROWS = 9;        // the play area, in cells (4:3)
+    const SPEED = 4.6;                // your speed, in cells per second
+    const PLAYER = 0.3;               // size of the black square, in cells
+    const HITBOX = 0.24;              // the part of the square that can actually be hit
+    const LEVELS_PAGE = 'levels.html';
+    const NEXT_LEVEL_PAGE = 'levels.html';
+    const FONT = 'VT323, "Courier New", monospace';
+
+    // ---------- Page elements ----------
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const stage = document.getElementById('stage');
+    const timeEl = document.getElementById('time');
+    const introEl = document.getElementById('intro');
+    const winEl = document.getElementById('win');
+    const loseEl = document.getElementById('lose');
+
+    // ---------- State ----------
+    let cell = 40, cw = 0, ch = 0, dpr = 1;
+    let state = 'intro';              // 'intro' -> 'playing' -> 'won' or 'lost'
+    let gameTime = 0, endTime = 0, shake = 0;
+    const keys = {};
+    const player = { x: COLS / 2, y: ROWS / 2 };
+
+    function rand(min, max) { return min + Math.random() * (max - min); }
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function formatTime(ms) {
+      const tenths = Math.floor(Math.max(0, ms) / 100);
+      const m = Math.floor(tenths / 600), s = Math.floor(tenths / 10) % 60;
+      return m + ':' + String(s).padStart(2, '0') + '.' + (tenths % 10);
+    }
+    // Draw text. Sizes are in cells. align: 'left', 'center' or 'right'.
+    function txt(str, x, y, size, color, align, weight) {
+      ctx.font = (weight || 400) + ' ' + size + 'px ' + FONT;
+      ctx.fillStyle = color || '#000';
+      ctx.textAlign = align || 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(str, x, y);
+    }
+
+    function resize() {
+      const r = stage.getBoundingClientRect();
+      const pad = 8;
+      cell = Math.max(20, Math.floor(Math.min((r.width - pad) / COLS, (r.height - pad) / ROWS)));
+      cw = COLS * cell;
+      ch = ROWS * cell;
+      dpr = window.devicePixelRatio || 1;
+      canvas.style.width = cw + 'px';
+      canvas.style.height = ch + 'px';
+      canvas.width = Math.round(cw * dpr);
+      canvas.height = Math.round(ch * dpr);
+    }
+
+    // ---------- Hits, win and lose ----------
+    function hit() { SFX.hit(); shake = 0.1; loseGame(); }
+    function winGame() {
+      if (state !== 'playing') return;
+      state = 'won';
+      SFX.victory();
+      endTime = performance.now();
+      winEl.classList.remove('hidden');
+    }
+    function loseGame() {
+      if (state !== 'playing') return;
+      state = 'lost';
+      SFX.defeat();
+      endTime = performance.now();
+      loseEl.classList.remove('hidden');
+    }
+    function startGame() {
+      SFX.start();
+      state = 'playing';
+      introEl.classList.add('hidden');
+    }
+
+    // ================= THIS LEVEL =================
+
+    // THE PRESENTATION: four slides, four ways to get hurt.
+    const TIME_LIMIT = 40, WIN_BY_TIME = true;
+    const SLIDE_LEN = 10;
+    const SLIDE_TITLES = ['Bullet points', 'Market share', 'Quarterly growth', 'Transitions'];
+    const BULLETS = ['synergy', 'leverage', 'circle back', 'low-hanging fruit', 'move the needle', 'deep dive', 'bandwidth'];
+    const RED = '#e93524';
+    let bars = [], pies = [], columns = [], wipes = [], bouncers = [];
+    let nextBar = 1.6, nextPie = SLIDE_LEN + 1.8, nextCol = SLIDE_LEN * 2 + 1.8, nextWipe = SLIDE_LEN * 3 + 2.5, madeBouncers = false;
+    const PIE_R = 7.6, PIE_CX = COLS / 2, PIE_CY = ROWS / 2;
+    const COLW = COLS / 6;
+
+    function levelInit() {}
+    function slideNo() { return Math.min(3, Math.floor(gameTime / SLIDE_LEN)); }
+
+    function spawnBar() {
+      const left = Math.random() < 0.5;
+      const rowsY = [0.7, 1.7, 2.7, 3.7, 4.5, 5.3, 6.3, 7.3, 8.3];
+      bars.push({ y: rowsY[Math.floor(Math.random() * rowsY.length)] + rand(-0.15, 0.15), left: left, age: 0, warn: 0.9, speed: 8.5,
+                  w: 3.6, h: 0.7, label: BULLETS[Math.floor(Math.random() * BULLETS.length)], x: left ? -3.6 : COLS });
+      SFX.warn();
+    }
+    function spawnPie() {
+      const hot = [];
+      while (hot.length < 3) { const k = Math.floor(Math.random() * 6); if (hot.indexOf(k) < 0) hot.push(k); }
+      pies.push({ hot: hot, age: 0, warn: 1.0, fire: 0.7 });
+      SFX.warn();
+    }
+    function spawnCols() {
+      const n = 2 + (gameTime > 25 ? 1 : 0);
+      const used = [];
+      while (used.length < n) { const k = Math.floor(Math.random() * 6); if (used.indexOf(k) < 0) used.push(k); }
+      used.forEach(function (k) { columns.push({ k: k, h: rand(3.6, 6.8), age: 0, warn: 0.95, fire: 0.6 }); });
+      SFX.warn();
+    }
+    function spawnWipe() {
+      const vertical = Math.random() < 0.5, dir = Math.random() < 0.5 ? 1 : -1;
+      const len = vertical ? ROWS : COLS, travel = vertical ? COLS : ROWS;
+      const center = clamp((vertical ? player.y : player.x) + rand(-2, 2), 1.5, len - 1.5);
+      wipes.push({ vertical: vertical, dir: dir, g0: center - 1.35, g1: center + 1.35, len: len, travel: travel, age: 0, warn: 1.0, speed: 5.5 });
+      SFX.warn();
+    }
+
+    function wedgeAt(x, y) {
+      const a = (Math.atan2(y - PIE_CY, x - PIE_CX) + Math.PI * 2) % (Math.PI * 2);
+      return Math.floor(a / (Math.PI / 3));
+    }
+
+    function levelUpdate(dt) {
+      if (state !== 'playing') return;
+      const s = slideNo();
+      const intoSlide = gameTime - s * SLIDE_LEN;
+      const hb = HITBOX / 2;
+
+      if (gameTime >= nextBar && s !== 1 && s !== 2 && intoSlide > 1.2) { spawnBar(); nextBar = gameTime + (s === 0 ? 1.15 : 2.3); }
+      if (gameTime >= nextPie && s === 1) { spawnPie(); nextPie = gameTime + 2.7; }
+      if (gameTime >= nextCol && s === 2) { spawnCols(); nextCol = gameTime + 2.3; }
+      if (gameTime >= nextWipe && s === 3) { spawnWipe(); nextWipe = gameTime + 3.6; }
+      if (s === 3 && !madeBouncers) {
+        madeBouncers = true;
+        for (let i = 0; i < 3; i++) {
+          const ang = rand(0, Math.PI * 2);
+          bouncers.push({ x: 1.5 + i * 4.5, y: i % 2 ? 1.5 : 7.5, vx: Math.cos(ang) * 3.4, vy: Math.sin(ang) * 3.4 + 0.5, r: 0.45 });
+        }
+        SFX.swish();
+      }
+
+      bars.forEach(function (b) {
+        b.age += dt;
+        if (b.age > b.warn) {
+          b.x += (b.left ? 1 : -1) * b.speed * dt;
+          if (!b.fired) { b.fired = true; SFX.swish(); }
+          if (player.x + hb > b.x && player.x - hb < b.x + b.w && Math.abs(player.y - b.y) < b.h / 2 + hb) hit();
+        }
+      });
+      bars = bars.filter(function (b) { return b.left ? b.x < COLS + 0.5 : b.x > -b.w - 0.5; });
+
+      pies.forEach(function (p) {
+        p.age += dt;
+        if (p.age >= p.warn && p.age < p.warn + p.fire) {
+          if (!p.fired) { p.fired = true; SFX.zap(); shake = Math.max(shake, 0.04); }
+          const d = Math.hypot(player.x - PIE_CX, player.y - PIE_CY);
+          if (d < PIE_R && p.hot.indexOf(wedgeAt(player.x, player.y)) >= 0) hit();
+        }
+      });
+      pies = pies.filter(function (p) { return p.age < p.warn + p.fire + 0.2; });
+
+      columns.forEach(function (c) {
+        c.age += dt;
+        if (c.age >= c.warn && c.age < c.warn + c.fire) {
+          if (!c.fired) { c.fired = true; SFX.thud(6, 50); shake = Math.max(shake, 0.05); }
+          const x0 = c.k * COLW;
+          if (player.x + hb > x0 && player.x - hb < x0 + COLW && player.y + hb > ROWS - c.h) hit();
+        }
+      });
+      columns = columns.filter(function (c) { return c.age < c.warn + c.fire + 0.25; });
+
+      wipes.forEach(function (w) {
+        w.age += dt;
+        if (w.age > w.warn) {
+          if (!w.fired) { w.fired = true; SFX.zap(); }
+          const pos = (w.dir > 0 ? -0.35 : w.travel + 0.35) + w.dir * w.speed * (w.age - w.warn);
+          w.pos = pos;
+          const along = w.vertical ? player.y : player.x, across = w.vertical ? player.x : player.y;
+          if (Math.abs(across - pos) < 0.35 + hb && (along < w.g0 || along > w.g1)) hit();
+        }
+      });
+      wipes = wipes.filter(function (w) { return !(w.age > w.warn && (w.dir > 0 ? w.pos > w.travel + 0.6 : w.pos < -0.6)); });
+
+      bouncers.forEach(function (b) {
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); }
+        if (b.x > COLS - b.r) { b.x = COLS - b.r; b.vx = -Math.abs(b.vx); }
+        if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy); }
+        if (b.y > ROWS - b.r) { b.y = ROWS - b.r; b.vy = -Math.abs(b.vy); }
+        if (Math.hypot(player.x - b.x, player.y - b.y) < b.r + hb) hit();
+      });
+    }
+
+    function levelDraw(now) {
+      const s = slideNo();
+      const intoSlide = gameTime - s * SLIDE_LEN;
+      // slide frame, title and number
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 0.05;
+      ctx.strokeRect(0.05, 0.05, COLS - 0.1, ROWS - 0.1);
+
+      // pie chart
+      const pieActive = pies.length > 0 || s === 1;
+      if (pieActive) {
+        for (let i = 0; i < 6; i++) {
+          ctx.beginPath();
+          ctx.moveTo(PIE_CX, PIE_CY);
+          ctx.arc(PIE_CX, PIE_CY, PIE_R, i * Math.PI / 3, (i + 1) * Math.PI / 3);
+          ctx.closePath();
+          ctx.fillStyle = i % 2 ? '#f0f0f0' : '#e2e2e2';
+          ctx.fill();
+          ctx.strokeStyle = '#000'; ctx.lineWidth = 0.04; ctx.stroke();
+        }
+        pies.forEach(function (p) {
+          const blink = 0.5 + 0.5 * Math.sin(p.age * 16);
+          const firing = p.age >= p.warn;
+          p.hot.forEach(function (k) {
+            ctx.beginPath();
+            ctx.moveTo(PIE_CX, PIE_CY);
+            ctx.arc(PIE_CX, PIE_CY, PIE_R, k * Math.PI / 3, (k + 1) * Math.PI / 3);
+            ctx.closePath();
+            ctx.fillStyle = firing ? RED : 'rgba(6, 21, 244, ' + (0.15 + 0.2 * blink) + ')';
+            ctx.fill();
+          });
+        });
+      }
+
+      // bar chart columns
+      if (s === 2 || columns.length) {
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 0.04;
+        for (let k = 0; k < 6; k++) { ctx.strokeRect(k * COLW + 0.15, ROWS - 0.18, COLW - 0.3, 0.1); }
+        columns.forEach(function (c) {
+          const x0 = c.k * COLW + 0.1, w = COLW - 0.2;
+          if (c.age < c.warn) {
+            const blink = 0.5 + 0.5 * Math.sin(c.age * 16);
+            ctx.strokeStyle = 'rgba(6, 21, 244, ' + (0.4 + 0.4 * blink) + ')'; ctx.lineWidth = 0.06; ctx.setLineDash([0.2, 0.15]);
+            ctx.strokeRect(x0, ROWS - c.h, w, c.h);
+            ctx.setLineDash([]);
+          } else {
+            const t = c.age - c.warn;
+            const hh = t < c.fire ? c.h : c.h * Math.max(0, 1 - (t - c.fire) / 0.25);
+            ctx.fillStyle = RED;
+            ctx.fillRect(x0, ROWS - hh, w, hh);
+          }
+        });
+      }
+
+      // sweeping wipes
+      wipes.forEach(function (w) {
+        if (w.age <= w.warn) {
+          const blink = 0.5 + 0.5 * Math.sin(w.age * 16);
+          ctx.fillStyle = 'rgba(6, 21, 244, ' + (0.12 + 0.16 * blink) + ')';
+          const edge = w.dir > 0 ? 0 : w.travel - 0.3;
+          if (w.vertical) { ctx.fillRect(edge, 0, 0.3, w.g0); ctx.fillRect(edge, w.g1, 0.3, w.len - w.g1); }
+          else { ctx.fillRect(0, edge, w.g0, 0.3); ctx.fillRect(w.g1, edge, w.len - w.g1, 0.3); }
+        } else {
+          ctx.fillStyle = '#000';
+          if (w.vertical) { ctx.fillRect(w.pos - 0.35, 0, 0.7, w.g0); ctx.fillRect(w.pos - 0.35, w.g1, 0.7, w.len - w.g1); }
+          else { ctx.fillRect(0, w.pos - 0.35, w.g0, 0.7); ctx.fillRect(w.g1, w.pos - 0.35, w.len - w.g1, 0.7); }
+        }
+      });
+
+      // bullet point bars
+      bars.forEach(function (b) {
+        if (b.age <= b.warn) {
+          const blink = 0.5 + 0.5 * Math.sin(b.age * 16);
+          ctx.fillStyle = 'rgba(6, 21, 244, ' + (0.25 + 0.4 * blink) + ')';
+          const ex = b.left ? 0 : COLS - 0.5;
+          ctx.fillRect(ex, b.y - b.h / 2, 0.5, b.h);
+        } else {
+          ctx.fillStyle = '#000';
+          ctx.fillRect(b.x, b.y - b.h / 2, b.w, b.h);
+          txt('• ' + b.label, b.x + 0.2, b.y + 0.18, 0.5, '#fff', 'left');
+        }
+      });
+
+      // bouncing clip art
+      bouncers.forEach(function (b) {
+        ctx.fillStyle = RED;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+        txt('!', b.x, b.y + 0.2, 0.62, '#fff', 'center');
+      });
+
+      // slide title and number (on top of everything)
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fillRect(0.25, 0.2, SLIDE_TITLES[s].length * 0.3 + 0.5, 0.65);
+      txt(SLIDE_TITLES[s], 0.4, 0.62, 0.45, '#000', 'left');
+      txt((s + 1) + ' / 4', COLS - 0.4, ROWS - 0.3, 0.4, '#000', 'right');
+
+      // slide title card at the start of each slide
+      if (state === 'playing' && intoSlide < 1.3) {
+        const a = 1 - intoSlide / 1.3;
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.85 * a) + ')';
+        ctx.fillRect(2, 3.1, 8, 2.8);
+        txt('SLIDE ' + (s + 1), COLS / 2, 4.55, 1.3, 'rgba(0,0,0,' + a + ')', 'center');
+        txt(SLIDE_TITLES[s], COLS / 2, 5.3, 0.5, 'rgba(0,0,0,' + a + ')', 'center');
+      }
+    }
+
+    function drawPlayer() {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(player.x - PLAYER / 2, player.y - PLAYER / 2, PLAYER, PLAYER);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.04;
+      ctx.strokeRect(player.x - PLAYER / 2, player.y - PLAYER / 2, PLAYER, PLAYER);
+    }
+
+    // ================= END OF THIS LEVEL =================
+
+    // ---------- Update / draw / main loop ----------
+    function update(dt) {
+      let dx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+      let dy = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
+      if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
+      player.x = clamp(player.x + dx * SPEED * dt, PLAYER / 2, COLS - PLAYER / 2);
+      player.y = clamp(player.y + dy * SPEED * dt, PLAYER / 2, ROWS - PLAYER / 2);
+
+      gameTime += dt;
+      shake *= Math.max(0, 1 - 8 * dt);
+      levelUpdate(dt);
+
+      if (state === 'playing' && gameTime >= TIME_LIMIT) {
+        if (WIN_BY_TIME) winGame(); else loseGame();
+      }
+    }
+
+    function draw(now) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, cw, ch);
+      const sx = (Math.random() - 0.5) * shake * cell * 2;
+      const sy = (Math.random() - 0.5) * shake * cell * 2;
+      ctx.setTransform(dpr * cell, 0, 0, dpr * cell, sx * dpr, sy * dpr);
+      levelDraw(now);
+      drawPlayer();
+    }
+
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (state === 'playing') {
+        update(dt);
+        timeEl.textContent = formatTime((TIME_LIMIT - gameTime) * 1000);
+      }
+      draw(now);
+      requestAnimationFrame(frame);
+    }
+
+    window.addEventListener('keydown', function (e) {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (state === 'intro') {
+          startGame();
+        } else if ((state === 'won' || state === 'lost') && performance.now() - endTime > 700) {
+          window.location.href = (state === 'won') ? NEXT_LEVEL_PAGE : LEVELS_PAGE;
+        }
+        return;
+      }
+      if (e.code === 'KeyR' && (state === 'won' || state === 'lost')) {
+        window.location.reload();
+        return;
+      }
+      keys[e.code] = true;
+    });
+    window.addEventListener('keyup', function (e) { keys[e.code] = false; });
+    window.addEventListener('blur', function () { for (const k in keys) keys[k] = false; });
+    window.addEventListener('resize', resize);
+
+    resize();
+    levelInit();
+    timeEl.textContent = formatTime(TIME_LIMIT * 1000);
+    requestAnimationFrame(frame);
+  </script>
+
+</body>
+</html>

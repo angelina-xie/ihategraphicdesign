@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Graphic Design Is Killing Me</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+
+    /* Every page of the game (title, levels, levels 1-4) loads inside this frame,
+       so the music up here never gets interrupted. */
+    #game { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+
+    /* Small mute button, bottom right (or press M) */
+    #mute {
+      position: fixed; right: 14px; bottom: 14px; z-index: 10;
+      width: 34px; height: 34px;
+      font-family: 'VT323', 'Courier New', monospace; font-weight: 700; font-size: 14px;
+      color: #fff; background: #000; border: 2px solid #fff;
+      opacity: 0.55; cursor: pointer;
+    }
+    #mute:hover { opacity: 1; }
+    #mute.off { color: #888; border-color: #888; text-decoration: line-through; }
+  </style>
+</head>
+<body>
+  <iframe id="game" src="title.html" allow="autoplay"></iframe>
+  <button id="mute" title="Mute / unmute music (M)">&#9835;</button>
+
+  <script>
+    // ---------- Settings ----------
+    const MUSIC_FILE   = 'sounds/backgroundmusic.m4a';
+    const MUSIC_VOLUME = 0.18;    // normal volume (0 to 1)
+    const DUCK_VOLUME  = 0.12;    // volume while a voice line is playing (closer to the normal volume = more subtle)
+
+    const music = new Audio(MUSIC_FILE);
+    music.loop = true;
+    music.volume = MUSIC_VOLUME;
+
+    const frame = document.getElementById('game');
+    const muteBtn = document.getElementById('mute');
+    let muted = false;
+    try { muted = localStorage.getItem('gdikm-muted') === '1'; } catch (e) {}
+    let duckTimer = null;
+
+    function render() {
+      music.muted = muted;
+      muteBtn.classList.toggle('off', muted);
+    }
+    render();
+
+    function tryPlay() {
+      if (!music.paused) return;
+      const p = music.play();
+      if (p && p.catch) p.catch(function () {});     // blocked until the player clicks something: just try again on the next click
+    }
+
+    function toggleMute() {
+      muted = !muted;
+      try { localStorage.setItem('gdikm-muted', muted ? '1' : '0'); } catch (e) {}
+      render();
+      tryPlay();
+    }
+
+    // Smoothly slide the music volume instead of jumping
+    let fadeTarget = MUSIC_VOLUME, fadeTimer = null;
+    function fadeTo(v) {
+      fadeTarget = v;
+      if (fadeTimer) return;
+      fadeTimer = setInterval(function () {
+        const diff = fadeTarget - music.volume;
+        if (Math.abs(diff) < 0.004) { music.volume = fadeTarget; clearInterval(fadeTimer); fadeTimer = null; return; }
+        music.volume = Math.min(1, Math.max(0, music.volume + diff * 0.15));
+      }, 30);
+    }
+
+    function duck(ms) {
+      fadeTo(DUCK_VOLUME);
+      clearTimeout(duckTimer);
+      duckTimer = setTimeout(function () { fadeTo(MUSIC_VOLUME); }, ms || 2500);
+    }
+
+    // The pages inside the frame send messages: first click = start music, M = mute, voice line = duck
+    window.addEventListener('message', function (e) {
+      const m = e.data;
+      if (!m || !m.gm) return;
+      if (m.gm === 'gesture') tryPlay();
+      if (m.gm === 'toggle') toggleMute();
+      if (m.gm === 'duck') duck(m.ms);
+    });
+
+    // Clicks / keys on this outer page too
+    window.addEventListener('pointerdown', tryPlay, true);
+    window.addEventListener('keydown', function (e) {
+      tryPlay();
+      if (e.code === 'KeyM' && !e.repeat) toggleMute();
+    }, true);
+
+    muteBtn.addEventListener('click', function () {
+      toggleMute();
+      try { frame.contentWindow.focus(); } catch (e) {}   // give the keyboard back to the game
+    });
+
+    frame.addEventListener('load', function () {
+      try { frame.contentWindow.focus(); } catch (e) {}
+    });
+  </script>
+</body>
+</html>

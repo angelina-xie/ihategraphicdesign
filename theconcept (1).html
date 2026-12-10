@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Concept - Graphic Design Is Killing Me</title>
+
+  <!-- Same pixel font as the rest of the game (needs an internet connection) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: 'VT323', 'Courier New', monospace;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    /* ---------- Game canvas (brain, words, player and boxes are drawn here) ---------- */
+    #game {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ---------- Title and timer ---------- */
+    #header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 5vh 4vw 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    #goal {
+      font-weight: 700;
+      font-size: min(3.2vw, 5.6vh);
+      letter-spacing: 0.05em;
+      line-height: 1.1;
+    }
+
+    #goal .quote {
+      font-family: Arial, Helvetica, sans-serif;
+      font-weight: 400;
+      font-size: 0.75em;
+      opacity: 0.85;
+    }
+
+    #timer {
+      display: flex;
+      align-items: center;
+      gap: 1.4vw;
+      font-weight: 700;
+      font-size: min(2.4vw, 4.2vh);
+      letter-spacing: 0.05em;
+    }
+
+    #timer svg {
+      width: min(3.6vw, 6.4vh);
+      height: auto;
+    }
+
+    /* ================= POPUP STYLE (identical in every level) =================
+       Every pop-up (how to play, win, lose) has the same size, the same text sizes
+       and the same layout: text on the left in the middle, small lines centered at the bottom. */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .box {
+      background: #fff;
+      color: #000;
+      width: min(46vw, 95vh);
+      aspect-ratio: 1.57;
+      padding: min(3vw, 5vh);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .box .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .box .main > :last-child {
+      margin-bottom: 0;
+    }
+
+    .box h2 {
+      font-size: min(4vw, 7vh);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.7em;
+    }
+
+    .box p {
+      font-size: min(2.4vw, 4.2vh);
+      font-weight: 700;
+      line-height: 1.4;
+      margin-bottom: 0.8em;
+    }
+
+    .box p.big {
+      font-size: min(5.2vw, 9vh);
+      line-height: 1.15;
+      margin-bottom: 0;
+    }
+
+    .box p.small {
+      font-size: max(13px, min(1.4vw, 2.5vh));
+      text-align: center;
+      margin: 1.2em 0 0;
+    }
+    /* ================= END POPUP STYLE ================= */
+  </style>
+</head>
+<body>
+
+  <canvas id="game"></canvas>
+
+  <div id="header">
+    <div id="goal">Find <span class="quote">&ldquo;</span>a good idea<span class="quote">&rdquo;</span></div>
+    <div id="timer">
+      <span id="time">0:30.0</span>
+      <svg viewBox="0 0 48 56" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" aria-hidden="true">
+        <line x1="18" y1="4" x2="30" y2="4"></line>
+        <line x1="24" y1="4" x2="24" y2="10"></line>
+        <circle cx="24" cy="32" r="19"></circle>
+        <line x1="24" y1="32" x2="33" y2="22"></line>
+      </svg>
+    </div>
+  </div>
+
+  <!-- How to play pop-up: only goes away when the player presses space -->
+  <div id="intro" class="overlay">
+    <div class="box">
+      <div class="main">
+        <h2>How to play</h2>
+        <p>Use WASD to move</p>
+        <p>Use space to grab / let go</p>
+        <p>Dodge exploding words and drag a good idea out</p>
+      </div>
+      <p class="small">Press space to start</p>
+    </div>
+  </div>
+
+  <!-- Win pop-up -->
+  <div id="win" class="overlay hidden">
+    <div class="box">
+      <div class="main">
+        <h2>Found it!</h2>
+        <p>Time left: <span id="winTime">0:00.0</span></p>
+      </div>
+      <p class="small">Press space to continue</p>
+      <p class="small">Press R to play again</p>
+    </div>
+  </div>
+
+  <!-- Lose pop-up -->
+  <div id="lose" class="overlay hidden">
+    <div class="box">
+      <div class="main">
+        <h2 id="loseTitle">Time's up!</h2>
+        <p>Wow, you suck at this.</p>
+      </div>
+      <p class="small">Press space to continue</p>
+      <p class="small">Press R to play again</p>
+    </div>
+  </div>
+
+  <script src="sfx.js"></script>
+  <script>
+    // ---------- Settings you can change ----------
+    const TIME_LIMIT = 30;                  // seconds the player gets
+    const TARGET = ['a', 'good', 'idea'];   // the words the player must find, in order
+    const FILLER_COUNT = 40;                // how many filler words appear each round
+    const FILLERS = [
+      'hello', 'goodbye', 'ball', 'kerning', 'awesome', 'filler', 'blah', 'leading',
+      'bold', 'serif', 'margin', 'pixel', 'logo', 'brand', 'vibes', 'synergy', 'pop',
+      'maybe', 'thing', 'stuff', 'nice', 'cool', 'ideal', 'font', 'grid', 'color',
+      'layout', 'bleed', 'tracking', 'vector', 'raster', 'swoosh', 'minimal', 'clean',
+      'modern', 'edgy', 'sleek', 'flat', 'gradient', 'shadow', 'texture', 'drop',
+      'copy', 'paste', 'undo', 'final', 'revise', 'draft', 'client', 'deadline',
+      'mockup', 'banner', 'icon', 'curve', 'stroke', 'fill', 'bevel', 'glow',
+      'wow', 'yes', 'no', 'ok', 'hmm', 'fire', 'drip', 'bounce'
+    ];
+    const SPEED_MIN = 0.05;                 // word speed (fraction of screen width per second)
+    const SPEED_MAX = 0.10;
+    const DEPTH_AMOUNT = 0.15;              // how much words grow/shrink to look 3D (0 = off)
+    const WALL_SPIN = 2.2;                  // how hard words twist when they hit the brain wall
+    const BLINK_SLOW = 0.5;                 // blinks per second at the start
+    const BLINK_FAST = 5;                   // blinks per second right before the explosion
+    const RED = [233, 53, 36];              // the red the words blink toward (same red as the title screen)
+    const BLAST_FIRST = 2.5;                // seconds before the first word starts to explode
+    const BLAST_EVERY = 2.4;                // seconds between rounds of exploding words
+    const BLAST_COUNT = 2;                  // how many words explode each round
+    const BLAST_FUSE = 1.5;                 // seconds of warning before a word goes off
+    const BLAST_RADIUS = 3.4;               // blast size, in word heights (the red circle shows it)
+    const EXPLODE_TIME = 1.4;               // seconds the explosion lasts before the lose pop-up
+
+    // ---------- Setup ----------
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const timeEl = document.getElementById('time');
+    const introEl = document.getElementById('intro');
+    const winEl = document.getElementById('win');
+    const loseEl = document.getElementById('lose');
+    const winTimeEl = document.getElementById('winTime');
+
+    let W = 0, H = 0, dpr = 1;
+    let fontSize = 40;
+    let playTop = 0;                        // words and player stay below the title
+    let state = 'intro';                    // 'intro' -> 'playing' -> 'won', or 'exploding' -> 'lost'
+    let startTime = 0;
+    let endTime = 0;
+    let held = null;                        // the word the player is holding
+    let urgency = 0;                        // 0 at the start, 1 when time runs out
+    let blinkPhase = 0;                     // where we are in the blink
+    let blink = 0;                          // 0 to 1, how "on" the blink is right now
+    let exploded = false;                   // true once the brain has blown up
+    let explodeAge = 0;                     // seconds since the explosion started
+    let particles = [];                     // the brain's pixels flying apart
+    let shake = 0;                          // screen shake, in pixels
+    let blastClock = 0;                     // seconds since the game started (for the obstacle rounds)
+    let nextBlastAt = BLAST_FIRST;
+    let blasts = [];                        // expanding rings from words that just went off
+    let sparks = [];                        // little pixels flying out of a blast
+    let blastShake = 0;                     // screen shake from blasts
+    let dyingAge = 0;                       // seconds since the player got caught in a blast
+    let words = [];
+    let slots = [];
+    const keys = {};
+    const player = { x: 0, y: 0, size: 20 };
+
+    function rand(min, max) { return min + Math.random() * (max - min); }
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+    function formatTime(ms) {
+      const tenths = Math.floor(Math.max(0, ms) / 100);
+      const m = Math.floor(tenths / 600);
+      const s = Math.floor(tenths / 10) % 60;
+      return m + ':' + String(s).padStart(2, '0') + '.' + (tenths % 10);
+    }
+    function wordFont() {
+      return fontSize + "px VT323, 'Courier New', monospace";
+    }
+
+    // ---------- The pixel brain ----------
+    // The brain is a grid of square "pixels". Words can only float inside it.
+    // The brain shape, one text row per row of pixels ("#" = brain, "." = empty).
+    // It was traced from the outline picture. You can edit it by hand if you want.
+    const BRAIN_ROWS = [
+      '....................................................###############.............................................',
+      '..................................................###################...........................................',
+      '................................................######################..........................................',
+      '..............................................#########################...##....................................',
+      '.............................................###########################.######.................................',
+      '.................................########...####################################................................',
+      '...............................##################################################...............................',
+      '..............................#####################################################.............................',
+      '........................#####.########################################################..........................',
+      '......................###################################################################.......................',
+      '....................######################################################################......................',
+      '..................#########################################################################.....................',
+      '.................###########################################################################....................',
+      '................#############################################################################...................',
+      '..............#################################################################################.................',
+      '.............##################################################################################.................',
+      '.............###################################################################################................',
+      '............######################################################################################..............',
+      '............######################################################################################..............',
+      '...........########################################################################################.............',
+      '.........############################################################################################...........',
+      '.......###############################################################################################..........',
+      '......#################################################################################################.........',
+      '.....##################################################################################################.........',
+      '....####################################################################################################........',
+      '....#####################################################################################################.......',
+      '...######################################################################################################.......',
+      '..########################################################################################################......',
+      '..########################################################################################################......',
+      '.##########################################################################################################.....',
+      '.###########################################################################################################....',
+      '.###########################################################################################################....',
+      '.###########################################################################################################....',
+      '#############################################################################################################...',
+      '#############################################################################################################...',
+      '##############################################################################################################..',
+      '##############################################################################################################..',
+      '###############################################################################################################.',
+      '###############################################################################################################.',
+      '###############################################################################################################.',
+      '################################################################################################################',
+      '################################################################################################################',
+      '################################################################################################################',
+      '.###############################################################################################################',
+      '.###############################################################################################################',
+      '..##############################################################################################################',
+      '..#############################################################################################################.',
+      '...############################################################################################################.',
+      '.....##########################################################################################################.',
+      '.......######################################################################################################...',
+      '.........###################################################################################################....',
+      '...........##########.#####################################################################################.....',
+      '........................###################################################################################.....',
+      '..........................################################################################################......',
+      '...........................##############################################################################.......',
+      '............................###########################################################################.........',
+      '.............................#########################################################################..........',
+      '.............................#########################################################################..........',
+      '..............................#########################################################################.........',
+      '................................#######################################################################.........',
+      '.................................######################################################################.........',
+      '..................................####################..##############################################..........',
+      '.....................................###############....#############################################...........',
+      '.........................................................##########################################.............',
+      '...........................................................######################################...............',
+      '............................................................####################################................',
+      '...............................................................################################.................',
+      '...............................................................##############################...................',
+      '................................................................#######################.........................',
+      '.................................................................#############..................................',
+      '...................................................................###########..................................',
+      '....................................................................##########..................................',
+      '.....................................................................##########.................................',
+      '......................................................................#########.................................',
+      '......................................................................#########.................................',
+      '.......................................................................########.................................',
+      '.........................................................................#####..................................',
+      '..........................................................................###...................................'
+    ];
+    const COLS = BRAIN_ROWS[0].length, ROWS = BRAIN_ROWS.length;
+    const brain = { x: 0, y: 0, w: 0, h: 0, cell: 8,
+                    filled: null, interior: null, wallCells: [], folds: [] };
+
+    function buildBrain() {
+      const filled = new Uint8Array(COLS * ROWS);
+      for (let gy = 0; gy < ROWS; gy++) {
+        for (let gx = 0; gx < COLS; gx++) {
+          if (BRAIN_ROWS[gy][gx] === '#') filled[gy * COLS + gx] = 1;
+        }
+      }
+
+      // Edge pixels become the outline, everything inside is empty space for the words
+      const interior = new Uint8Array(COLS * ROWS);
+      const wallCells = [];
+      function isFilled(gx, gy) {
+        return gx >= 0 && gy >= 0 && gx < COLS && gy < ROWS && filled[gy * COLS + gx] === 1;
+      }
+      for (let gy = 0; gy < ROWS; gy++) {
+        for (let gx = 0; gx < COLS; gx++) {
+          if (!isFilled(gx, gy)) continue;
+          if (isFilled(gx - 1, gy) && isFilled(gx + 1, gy) && isFilled(gx, gy - 1) && isFilled(gx, gy + 1)) {
+            interior[gy * COLS + gx] = 1;
+          } else {
+            wallCells.push([gx, gy]);
+          }
+        }
+      }
+
+      brain.filled = filled;
+      brain.interior = interior;
+      brain.wallCells = wallCells;
+      brain.folds = [];   // nothing drawn inside the brain
+    }
+
+    function layoutBrain() {
+      // As big as possible, but leaving room above the three boxes at the bottom center
+      const slotsTop = slots.length ? slots[0].y : H * 0.88;
+      const areaX = W * 0.02, areaY = H * 0.12;
+      const areaW = W * 0.96, areaH = slotsTop - fontSize * 0.4 - areaY;
+      const cell = Math.max(4, Math.min(areaW / COLS, areaH / ROWS));
+      brain.cell = cell;
+      brain.w = COLS * cell;
+      brain.h = ROWS * cell;
+      brain.x = Math.round(areaX + (areaW - brain.w) / 2);
+      brain.y = Math.round(areaY + (areaH - brain.h) / 2);
+    }
+
+    // Is a word-sized box touching the outline or sticking out of the brain?
+    function hits(cx, cy, hw, hh) {
+      const c = brain.cell;
+      const gx0 = Math.floor((cx - hw - brain.x) / c);
+      const gx1 = Math.floor((cx + hw - brain.x) / c);
+      const gy0 = Math.floor((cy - hh - brain.y) / c);
+      const gy1 = Math.floor((cy + hh - brain.y) / c);
+      for (let gy = gy0; gy <= gy1; gy++) {
+        for (let gx = gx0; gx <= gx1; gx++) {
+          if (gx < 0 || gy < 0 || gx >= COLS || gy >= ROWS || !brain.interior[gy * COLS + gx]) return true;
+        }
+      }
+      return false;
+    }
+
+    // Is this point anywhere on the brain (inside or on the outline)?
+    function onBrain(x, y) {
+      const gx = Math.floor((x - brain.x) / brain.cell);
+      const gy = Math.floor((y - brain.y) / brain.cell);
+      if (gx < 0 || gy < 0 || gx >= COLS || gy >= ROWS) return false;
+      return brain.filled[gy * COLS + gx] === 1;
+    }
+
+    // Put a word at a random free spot inside the brain
+    function placeInBrain(w) {
+      for (let i = 0; i < 300; i++) {
+        const x = rand(brain.x, brain.x + brain.w);
+        const y = rand(brain.y, brain.y + brain.h);
+        if (!hits(x, y, w.hw, w.hh)) { w.x = x; w.y = y; return; }
+      }
+      w.x = brain.x + brain.w / 2;
+      w.y = brain.y + brain.h * 0.4;
+    }
+
+    // If a word overlaps the outline, move it to the nearest spot that fits
+    function pushInside(w) {
+      if (!hits(w.x, w.y, w.hw, w.hh)) return;
+      for (let r = 1; r <= 40; r++) {
+        for (let a = 0; a < 16; a++) {
+          const ang = a * Math.PI / 8;
+          const x = w.x + Math.cos(ang) * r * brain.cell;
+          const y = w.y + Math.sin(ang) * r * brain.cell;
+          if (!hits(x, y, w.hw, w.hh)) { w.x = x; w.y = y; return; }
+        }
+      }
+      placeInBrain(w);
+    }
+
+    // ---------- Layout (runs on load and whenever the window is resized) ----------
+    function measure(word) {
+      ctx.font = wordFont();
+      word.w = ctx.measureText(word.text).width;
+      word.h = fontSize * 1.0;
+      // Slightly bigger than the text so tilted words don't poke through the outline
+      word.hw = word.w / 2 + word.h * 0.1;
+      word.hh = word.h / 2 + word.w * 0.08;
+    }
+
+    function layout() {
+      fontSize = Math.max(16, Math.min(W * 0.024, H * 0.043));
+      player.size = fontSize * 0.55;
+      playTop = H * 0.12;
+
+      const slotW = fontSize * 4.6;
+      const slotH = fontSize * 1.8;
+      const gap = fontSize * 0.5;
+      const margin = fontSize * 1.1;
+      const left = (W - (slotW * 3 + gap * 2)) / 2;   // bottom center
+      const top = H - margin - slotH;
+      const old = slots;
+
+      slots = TARGET.map(function (text, i) {
+        return {
+          text: text,
+          x: left + i * (slotW + gap),
+          y: top,
+          w: slotW,
+          h: slotH,
+          filled: old[i] ? old[i].filled : false,
+          flash: 0
+        };
+      });
+    }
+
+    function resize() {
+      const oldW = W, oldH = H;
+      W = window.innerWidth;
+      H = window.innerHeight;
+      dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      layout();
+      layoutBrain();
+
+      if (oldW) {
+        const sx = W / oldW, sy = H / oldH;
+        words.forEach(function (w) { w.x *= sx; w.y *= sy; w.vx *= sx; w.vy *= sy; });
+        player.x *= sx;
+        player.y *= sy;
+      }
+      words.forEach(function (w) {
+        measure(w);
+        if (w.mode === 'locked') {
+          const s = slots[w.slotIndex];
+          w.x = s.x + s.w / 2;
+          w.y = s.y + s.h / 2;
+        } else if (w.mode === 'inside') {
+          pushInside(w);
+        }
+      });
+    }
+
+    // ---------- Words ----------
+    function giveVelocity(w) {
+      const speed = W * rand(SPEED_MIN, SPEED_MAX);
+      const dir = rand(0, Math.PI * 2);
+      w.vx = Math.cos(dir) * speed;
+      w.vy = Math.sin(dir) * speed;
+    }
+
+    function createWords() {
+      const fillers = shuffle(FILLERS.slice()).slice(0, FILLER_COUNT);
+      words = fillers.concat(TARGET).map(function (text) {
+        const base = rand(-0.2, 0.2);
+        const word = {
+          text: text,
+          x: 0, y: 0, vx: 0, vy: 0,
+          angle: base,
+          baseAngle: base,
+          angVel: 0,
+          depthPhase: rand(0, Math.PI * 2),
+          depthSpeed: rand(0.7, 1.5),
+          scale: 1,
+          alpha: 1,
+          color: '#fff',
+          mode: 'inside',                // 'inside' the brain, 'out' of it, 'held', or 'locked' in a box
+          slotIndex: -1
+        };
+        measure(word);
+        placeInBrain(word);
+        giveVelocity(word);
+        return word;
+      });
+    }
+
+    // Twist a word depending on which wall it just hit and how it was moving
+    function wallKick(w, wall) {
+      const ref = W * 0.08;
+      const jitter = (Math.random() - 0.5) * 0.6;
+      if (wall === 'right')       w.angVel += (w.vy / ref) * WALL_SPIN + jitter;
+      else if (wall === 'left')   w.angVel -= (w.vy / ref) * WALL_SPIN + jitter;
+      else if (wall === 'bottom') w.angVel -= (w.vx / ref) * WALL_SPIN + jitter;
+      else if (wall === 'top')    w.angVel += (w.vx / ref) * WALL_SPIN + jitter;
+    }
+
+    // ---------- Grabbing and dropping ----------
+    function nearestWord() {
+      const range = fontSize * 4;
+      let best = null, bestScore = Infinity;
+      words.forEach(function (w) {
+        if (w.mode === 'locked' || w === held || w.fuse) return;
+        const dx = Math.max(Math.abs(player.x - w.x) - w.w / 2, 0);
+        const dy = Math.max(Math.abs(player.y - w.y) - w.h / 2, 0);
+        const d = Math.hypot(dx, dy);
+        if (d > range) return;
+        const score = d + Math.hypot(player.x - w.x, player.y - w.y) * 0.01;
+        if (score < bestScore) { best = w; bestScore = score; }
+      });
+      return best;
+    }
+
+    function toggleGrab() {
+      if (held) {
+        release();
+      } else {
+        const w = nearestWord();
+        if (w) { held = w; w.mode = 'held'; SFX.pick(); }
+      }
+    }
+
+    function sendBackToBrain(w) {
+      w.mode = 'inside';
+      placeInBrain(w);
+      giveVelocity(w);
+    }
+
+    function release() {
+      const word = held;
+      held = null;
+
+      // Find the nearest empty box the word was dropped on
+      let bestIndex = -1, bestDist = Infinity;
+      slots.forEach(function (s, i) {
+        if (s.filled) return;
+        const pad = s.h * 0.4;
+        const inside = word.x > s.x - pad && word.x < s.x + s.w + pad &&
+                       word.y > s.y - pad && word.y < s.y + s.h + pad;
+        if (!inside) return;
+        const d = Math.hypot(word.x - (s.x + s.w / 2), word.y - (s.y + s.h / 2));
+        if (d < bestDist) { bestIndex = i; bestDist = d; }
+      });
+
+      if (bestIndex !== -1) {
+        const slot = slots[bestIndex];
+        if (slot.text === word.text) {
+          // Correct word in the correct box: lock it in
+          word.mode = 'locked';
+          word.slotIndex = bestIndex;
+          word.angle = 0;
+          word.scale = 1;
+          word.alpha = 1;
+          word.color = '#fff';
+          word.x = slot.x + slot.w / 2;
+          word.y = slot.y + slot.h / 2;
+          slot.filled = true;
+          SFX.lock();
+          checkWin();
+        } else {
+          // Wrong word or wrong box: the box flashes red and the word zaps back into the brain
+          slot.flash = 0.4;
+          SFX.wrong();
+          sendBackToBrain(word);
+        }
+        return;
+      }
+
+      if (onBrain(word.x, word.y)) {
+        // Let go inside the brain: it floats around again
+        word.mode = 'inside';
+        giveVelocity(word);
+        pushInside(word);
+      } else {
+        // Let go outside the brain: it stays where it was dropped
+        word.mode = 'out';
+        word.vx = 0;
+        word.vy = 0;
+      }
+    }
+
+    function checkWin() {
+      if (!slots.every(function (s) { return s.filled; })) return;
+      state = 'won';
+      SFX.victory();
+      endTime = performance.now();
+      const left = formatTime(TIME_LIMIT * 1000 - (endTime - startTime));
+      timeEl.textContent = left;
+      winTimeEl.textContent = left;
+      winEl.classList.remove('hidden');
+    }
+
+    // Time ran out: the brain blows apart, then the lose pop-up appears
+    function explode() {
+      state = 'exploding';
+      exploded = true;
+      explodeAge = 0;
+      held = null;
+      timeEl.textContent = formatTime(0);
+      const cx = brain.x + brain.w / 2, cy = brain.y + brain.h / 2, c = brain.cell;
+      particles = brain.wallCells.map(function (p) {
+        const x = brain.x + (p[0] + 0.5) * c, y = brain.y + (p[1] + 0.5) * c;
+        const ang = Math.atan2(y - cy, x - cx) + rand(-0.5, 0.5);
+        const sp = W * rand(0.12, 0.6);
+        return { x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, size: c * rand(0.6, 1.2), red: Math.random() < 0.55 };
+      });
+      words.forEach(function (w) {
+        w.fuse = null;
+        if (w.mode === 'locked') return;      // words already in the boxes stay put
+        const ang = Math.atan2(w.y - cy, w.x - cx) + rand(-0.4, 0.4);
+        const sp = W * rand(0.2, 0.5);
+        w.mode = 'boom';
+        w.vx = Math.cos(ang) * sp;
+        w.vy = Math.sin(ang) * sp;
+        w.spin = rand(-5, 5);
+      });
+    }
+
+    function updateExplosion(dt) {
+      explodeAge += dt;
+      shake = 18 * Math.max(0, 1 - explodeAge / EXPLODE_TIME);
+      const drag = Math.max(0, 1 - 1.2 * dt);
+      particles.forEach(function (p) {
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.vx *= drag; p.vy *= drag;
+      });
+      words.forEach(function (w) {
+        if (w.mode !== 'boom') return;
+        w.x += w.vx * dt; w.y += w.vy * dt;
+        w.vx *= drag; w.vy *= drag;
+        w.angle += w.spin * dt;
+        w.alpha = Math.max(0, 1 - explodeAge / EXPLODE_TIME);
+      });
+      if (explodeAge >= EXPLODE_TIME) {
+        shake = 0;
+        loseGame();
+      }
+    }
+
+    // ---------- Exploding-word obstacles ----------
+    function startBlastRound() {
+      SFX.fuse();
+      const pool = words.filter(function (w) {
+        return (w.mode === 'inside' || w.mode === 'out') && !w.fuse && TARGET.indexOf(w.text) < 0;
+      });
+      for (let i = 0; i < BLAST_COUNT && pool.length; i++) {
+        let pick;
+        if (i === 0) {
+          // The first one is picked near the player so you always have something to dodge
+          const near = pool.filter(function (w) { return Math.hypot(w.x - player.x, w.y - player.y) < fontSize * 9; });
+          pick = (near.length ? near : pool)[Math.floor(Math.random() * (near.length || pool.length))];
+        } else {
+          pick = pool[Math.floor(Math.random() * pool.length)];
+        }
+        pool.splice(pool.indexOf(pick), 1);
+        pick.fuse = { age: 0 };
+        pick.vx = 0; pick.vy = 0;
+      }
+    }
+
+    function detonate(w) {
+      const r = fontSize * BLAST_RADIUS;
+      blasts.push({ x: w.x, y: w.y, r: r, age: 0 });
+      for (let i = 0; i < 26; i++) {
+        const a = rand(0, Math.PI * 2), sp = r * rand(0.8, 2.6);
+        sparks.push({ x: w.x, y: w.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: rand(0.4, 0.8), size: fontSize * rand(0.12, 0.25) });
+      }
+      blastShake = Math.max(blastShake, 9);
+      SFX.boom(false);
+      if (state === 'playing' && Math.hypot(player.x - w.x, player.y - w.y) < r * 0.9) killPlayer();
+    }
+
+    function killPlayer() {
+      state = 'dying';
+      dyingAge = 0;
+      endTime = performance.now();
+      if (held) { held.mode = 'out'; held = null; }
+      for (let i = 0; i < 30; i++) {
+        const a = rand(0, Math.PI * 2), sp = fontSize * rand(3, 12);
+        sparks.push({ x: player.x, y: player.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: rand(0.5, 1), size: fontSize * rand(0.12, 0.3) });
+      }
+      blastShake = 14;
+      SFX.boom(true);
+    }
+
+    function updateBlasts(dt) {
+      blasts.forEach(function (b) { b.age += dt; });
+      blasts = blasts.filter(function (b) { return b.age < 0.5; });
+      sparks.forEach(function (p) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; });
+      sparks = sparks.filter(function (p) { return p.age < p.life; });
+      blastShake = Math.max(0, blastShake - 30 * dt);
+      if (state === 'playing' || state === 'dying') shake = Math.max(blastShake, state === 'playing' && urgency > 0.8 ? ((urgency - 0.8) / 0.2) * 4 : 0);
+    }
+
+    function updateFuses(dt) {
+      blastClock += dt;
+      const remaining = TIME_LIMIT - blastClock;
+      if (blastClock >= nextBlastAt) {
+        nextBlastAt += BLAST_EVERY;
+        if (remaining > BLAST_FUSE + 0.5) startBlastRound();   // no new fuses right before the brain blows
+      }
+      const gone = [];
+      words.forEach(function (w) {
+        if (!w.fuse) return;
+        w.fuse.age += dt;
+        if (w.fuse.age >= BLAST_FUSE) gone.push(w);
+      });
+      gone.forEach(function (w) { detonate(w); });
+      if (gone.length) words = words.filter(function (w) { return gone.indexOf(w) < 0; });
+    }
+
+    function loseGame() {
+      state = 'lost';
+      SFX.defeat();
+      endTime = performance.now();
+      held = null;
+      timeEl.textContent = formatTime(0);
+      loseEl.classList.remove('hidden');
+    }
+
+    function startGame() {
+      SFX.start();
+      state = 'playing';
+      startTime = performance.now();
+      introEl.classList.add('hidden');
+    }
+
+    // ---------- Update ----------
+    function update(dt) {
+      // Player movement (WASD)
+      let dx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+      let dy = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
+      if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
+      const speed = Math.max(240, W * 0.25);
+      const half = player.size / 2;
+      player.x = clamp(player.x + dx * speed * dt, half, W - half);
+      player.y = clamp(player.y + dy * speed * dt, playTop + half, H - half);
+
+      updateFuses(dt);
+      if (state !== 'playing') return;
+
+      words.forEach(function (w) {
+        if (w.mode === 'locked') return;
+        const k = Math.min(1, dt * 14);
+
+        if (w.fuse) {                          // a word about to explode holds still and stays put
+          w.angVel = 0;
+          w.scale += (1.12 - w.scale) * Math.min(1, dt * 8);
+          w.alpha = 1;
+          return;
+        }
+
+        if (w === held) {
+          // The held word glides to just above the player and straightens out
+          const targetY = Math.max(player.y - fontSize * 0.9, playTop + w.h / 2);
+          w.x += (player.x - w.x) * k;
+          w.y += (targetY - w.y) * k;
+          w.angle += (0 - w.angle) * k;
+          w.scale += (1 - w.scale) * k;
+          w.alpha += (1 - w.alpha) * k;
+          return;
+        }
+
+        // Rotation wobble: kicked by wall hits, then springs back to its tilt
+        w.angVel += (w.baseAngle - w.angle) * 45 * dt;
+        w.angVel *= Math.max(0, 1 - 3.5 * dt);
+        w.angle = clamp(w.angle + w.angVel * dt, -0.45, 0.45);
+
+        if (w.mode === 'out') {
+          w.scale += (1 - w.scale) * Math.min(1, dt * 6);
+          w.alpha += (1 - w.alpha) * Math.min(1, dt * 6);
+          return;
+        }
+
+        // Depth: words swell and fade in and out so they look like they drift toward and away from you
+        w.depthPhase += w.depthSpeed * dt;
+        const depth = Math.sin(w.depthPhase);
+        w.scale = 1 + DEPTH_AMOUNT * depth;
+        w.alpha = 0.72 + 0.28 * (1 + depth) / 2;
+
+        // Floating and bouncing off the inside of the brain
+        pushInside(w);
+
+        const nx = w.x + w.vx * dt;
+        if (hits(nx, w.y, w.hw, w.hh)) {
+          wallKick(w, w.vx > 0 ? 'right' : 'left');
+          w.vx = -w.vx;
+        } else {
+          w.x = nx;
+        }
+
+        const ny = w.y + w.vy * dt;
+        if (hits(w.x, ny, w.hw, w.hh)) {
+          wallKick(w, w.vy > 0 ? 'bottom' : 'top');
+          w.vy = -w.vy;
+        } else {
+          w.y = ny;
+        }
+      });
+
+      slots.forEach(function (s) { s.flash = Math.max(0, s.flash - dt); });
+    }
+
+    // ---------- Draw ----------
+    // How red things are right now: 0 = white, 1 = full red.
+    // It climbs as time runs out, and it blinks on top of that.
+    function redness() {
+      return clamp(urgency * (0.4 + 0.6 * blink), 0, 1);
+    }
+
+    function mixRed(m) {
+      return 'rgb(' + Math.round(255 + (RED[0] - 255) * m) + ',' +
+                      Math.round(255 + (RED[1] - 255) * m) + ',' +
+                      Math.round(255 + (RED[2] - 255) * m) + ')';
+    }
+
+    function drawWord(w) {
+      const safe = w.mode === 'locked' || state === 'won';          // words in the boxes (or after winning) stay white
+      let m = safe ? 0 : (w.mode === 'boom' ? 1 : redness());
+      if (w.fuse) m = (Math.floor(w.fuse.age * (6 + 8 * w.fuse.age / BLAST_FUSE)) % 2) ? 1 : 0.25;   // flashes faster and faster
+      const pulse = safe ? 1 : 1 + 0.07 * urgency * blink;          // a little heartbeat swell
+      ctx.save();
+      ctx.translate(w.x, w.y);
+      ctx.rotate(w.angle);
+      ctx.scale(w.scale * pulse, w.scale * pulse);
+      ctx.globalAlpha = w.alpha;
+      ctx.fillStyle = m > 0.005 ? mixRed(m) : '#fff';
+      ctx.fillText(w.text, 0, 0);
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      ctx.globalAlpha = Math.max(0, 1 - explodeAge / EXPLODE_TIME);
+      particles.forEach(function (p) {
+        ctx.fillStyle = p.red ? '#e93524' : '#ffffff';
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function drawBrain() {
+      if (exploded) return;
+      const c = brain.cell;
+      ctx.fillStyle = mixRed(state === 'won' ? 0 : redness() * 0.7);
+      brain.wallCells.forEach(function (p) {
+        const x0 = Math.round(brain.x + p[0] * c), y0 = Math.round(brain.y + p[1] * c);
+        const x1 = Math.round(brain.x + (p[0] + 1) * c), y1 = Math.round(brain.y + (p[1] + 1) * c);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      });
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+      drawBrain();
+
+      // Red warning circles around the words that are about to explode
+      if (state === 'playing' || state === 'dying') {
+        words.forEach(function (w) {
+          if (!w.fuse) return;
+          const r = fontSize * BLAST_RADIUS, t = Math.min(1, w.fuse.age / BLAST_FUSE);
+          ctx.fillStyle = 'rgba(233, 53, 36, ' + (0.08 + 0.1 * t) + ')';
+          ctx.beginPath(); ctx.arc(w.x, w.y, r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(233, 53, 36, ' + (0.18 + 0.3 * t) + ')';
+          ctx.beginPath(); ctx.arc(w.x, w.y, r * t, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(233, 53, 36, 0.9)';
+          ctx.lineWidth = Math.max(2, fontSize * 0.07);
+          ctx.beginPath(); ctx.arc(w.x, w.y, r, 0, Math.PI * 2); ctx.stroke();
+        });
+      }
+
+      // The three boxes in the bottom right
+      ctx.lineWidth = Math.max(2, fontSize * 0.06);
+      slots.forEach(function (s) {
+        ctx.strokeStyle = s.flash > 0 ? '#ff4a4a' : '#fff';
+        ctx.strokeRect(s.x, s.y, s.w, s.h);
+      });
+
+      ctx.font = wordFont();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Smaller (farther away) words are drawn first so bigger ones overlap them
+      words.filter(function (w) { return w !== held; })
+           .sort(function (a, b) { return a.scale - b.scale; })
+           .forEach(drawWord);
+
+      // Dashed outline around the word that space would grab
+      if (state === 'playing' && !held) {
+        const n = nearestWord();
+        if (n) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(n.x - n.w / 2 - 6, n.y - n.h / 2, n.w + 12, n.h);
+          ctx.restore();
+        }
+      }
+
+      if (held) drawWord(held);
+
+      // The player (white square)
+      if (state !== 'dying' && state !== 'lost') {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(player.x - player.size / 2, player.y - player.size / 2, player.size, player.size);
+      }
+
+      // Blast rings and sparks
+      blasts.forEach(function (b) {
+        const t = b.age / 0.5;
+        ctx.globalAlpha = 1 - t;
+        ctx.fillStyle = '#e93524';
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.5 + 0.5 * t), 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = Math.max(2, fontSize * 0.1);
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * t, 0, Math.PI * 2); ctx.stroke();
+      });
+      sparks.forEach(function (p) {
+        ctx.globalAlpha = 1 - p.age / p.life;
+        ctx.fillStyle = Math.random() < 0.5 ? '#fff' : '#e93524';
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      });
+      ctx.globalAlpha = 1;
+
+      drawParticles();
+      ctx.restore();
+
+      // A bright flash at the moment of the explosion
+      if (state === 'exploding' && explodeAge < 0.35) {
+        ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.55 * (1 - explodeAge / 0.35)) + ')';
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+
+    // ---------- Main loop ----------
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (state === 'playing') {
+        update(dt);
+        if (state === 'playing') {
+          const elapsed = now - startTime;
+          const remaining = TIME_LIMIT * 1000 - elapsed;
+          urgency = clamp(elapsed / (TIME_LIMIT * 1000), 0, 1);
+          shake = urgency > 0.8 ? ((urgency - 0.8) / 0.2) * 4 : 0;   // the brain starts to tremble near the end
+          if (remaining <= 0) {
+            explode();
+          } else {
+            timeEl.textContent = formatTime(remaining);
+          }
+        }
+      } else if (state === 'exploding') {
+        updateExplosion(dt);
+      } else if (state === 'dying') {
+        dyingAge += dt;
+        if (dyingAge >= 0.8) {
+          document.getElementById('loseTitle').textContent = 'Whoops.';
+          loseGame();
+        }
+      }
+      updateBlasts(dt);
+
+      // The blinking gets faster as time runs out
+      if (state === 'playing' || state === 'exploding' || state === 'dying') {
+        blinkPhase += Math.PI * 2 * (BLINK_SLOW + (BLINK_FAST - BLINK_SLOW) * urgency * urgency) * dt;
+        blink = 0.5 + 0.5 * Math.sin(blinkPhase);
+      }
+      draw();
+      requestAnimationFrame(frame);
+    }
+
+    // ---------- Keyboard ----------
+    window.addEventListener('keydown', function (e) {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (state === 'intro') {
+          startGame();
+        } else if (state === 'playing') {
+          toggleGrab();
+        } else if (performance.now() - endTime > 700) {
+          if (state === 'won') window.location.href = 'levels.html';
+          if (state === 'lost') window.location.href = 'levels.html';
+        }
+        return;
+      }
+      if (e.code === 'KeyR' && (state === 'won' || state === 'lost')) {
+        window.location.reload();
+        return;
+      }
+      keys[e.code] = true;
+    });
+
+    window.addEventListener('keyup', function (e) {
+      keys[e.code] = false;
+    });
+
+    window.addEventListener('blur', function () {
+      for (const k in keys) keys[k] = false;
+    });
+
+    window.addEventListener('resize', resize);
+
+    // ---------- Start (waits for the pixel font so the words measure correctly) ----------
+    buildBrain();
+
+    function init() {
+      resize();
+      createWords();
+      player.x = brain.x + brain.w * 0.5;
+      player.y = brain.y + brain.h * 0.4;
+      last = performance.now();
+      requestAnimationFrame(frame);
+    }
+
+    const fontLoad = (document.fonts && document.fonts.load)
+      ? document.fonts.load('20px VT323')
+      : Promise.resolve();
+    const fontTimeout = new Promise(function (resolve) { setTimeout(resolve, 2500); });
+    Promise.race([fontLoad, fontTimeout]).catch(function () {}).then(init);
+  </script>
+
+</body>
+</html>

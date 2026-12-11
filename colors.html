@@ -326,9 +326,10 @@
       '.....oSSSSSo.....',
       '......oSSSo......',
       '.......oSo.......',
-      '........o........'
+      '........o........',
+      '....#wwwwwww#....'
     ];
-    const SPR_W = 17, SPR_H = 26, CELL = 6;
+    const SPR_W = 17, SPR_H = 27, CELL = 6;
     const sprCache = {};
     // frame 0: standing, 1: left foot up, 2: right foot up.  hasShield false = shield knocked off
     function getSprite(color, frame, hasShield) {
@@ -344,11 +345,11 @@
         else if (ch === 'o') px(x, y, hasShield ? '#000' : '#fff');
         else if (ch === 'S') px(x, y, hasShield ? color : '#fff');
       }
-      if (!hasShield) { g.fillStyle = '#000'; g.fillRect(3, 21, 11, 1); }
+      if (!hasShield) { g.fillStyle = '#000'; g.fillRect(4, 21, 9, 1); }
       [[4, frame === 1 ? 1 : 0], [9, frame === 2 ? 1 : 0]].forEach(function (leg) {
         const lx = leg[0], up = leg[1];
-        for (let y = 22 - up; y <= 25 - up; y++) {
-          if (y === 25 - up) { g.fillStyle = '#000'; g.fillRect(lx, y, 4, 1); }
+        for (let y = 23 - up; y <= 26 - up; y++) {
+          if (y === 26 - up) { g.fillStyle = '#000'; g.fillRect(lx, y, 4, 1); }
           else { px(lx, y, '#000'); px(lx + 1, y, '#fff'); px(lx + 2, y, '#fff'); px(lx + 3, y, '#000'); }
         }
       });
@@ -445,7 +446,7 @@
       for (let i = 0; i < knights.length; i++) {
         const k = knights[i]; if (k.dead) continue;
         const p = knightPose(k), lx = (mx - p.x) / p.sc, ly = (my - p.y) / p.sc;
-        if (lx > -52 && lx < 52 && ly > -162 && ly < 6) { if (!best || k.y > best.y) best = k; }
+        if (lx > -52 && lx < 52 && ly > -168 && ly < 6) { if (!best || k.y > best.y) best = k; }
       }
       return best;
     }
@@ -496,7 +497,7 @@
       if (k.isOdd) {
         // CORRECT
         lastShotWrong = false; hitKnight = k; k.dead = true; k.shield = false;
-        const sx = p.x, sy = p.y - 60 * p.sc;
+        const sx = p.x, sy = p.y - 66 * p.sc;
         flyers.push({ x: sx, y: sy, vx: rand(-120, 120), vy: -520, rot: 0, vr: rand(-9, 9), sc: p.sc, color: k.color, age: 0 });
         addParticles(sx, sy, 34, { min: 120, max: 560, up: 220, l0: 0.6, l1: 1.2, s0: 5, s1: 12, colors: [k.color, k.color, '#ffffff', '#2a2d33'] });
         shake = 14; flashW = 0.45;
@@ -510,8 +511,8 @@
         timeLeft -= WRONG_PENALTY;
         shake = 10;
         addParticles(bx, by, 16, { min: 120, max: 420, up: 120, l0: 0.25, l1: 0.5, s0: 2, s1: 5, colors: ['#000', '#555', '#fff'] });
-        addFloat('-' + WRONG_PENALTY + 's', p.x, p.y - 172 * p.sc, '#000', 54);
-        floats.push({ text: '✕', x: p.x + 4, y: p.y - 60 * p.sc, age: 0, life: 0.8, color: '#000', size: 70 });
+        addFloat('-' + WRONG_PENALTY + 's', p.x, p.y - 180 * p.sc, '#000', 54);
+        floats.push({ text: '✕', x: p.x + 4, y: p.y - 66 * p.sc, age: 0, life: 0.8, color: '#000', size: 70 });
         SND.wrong();
         if (timeLeft <= 0) startCharge();
       }

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>The Colors - Graphic Design Is Killing Me</title>
 
+  <!-- Same pixel font as the rest of the game (needs an internet connection) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
@@ -15,36 +16,28 @@
     html, body {
       width: 100%;
       height: 100%;
-      background: #000;
+      background: #d4d4d4;
       overflow: hidden;
+    }
+
+    body {
       font-family: 'VT323', 'Courier New', monospace;
-      color: #fff;
+      color: #000;
       text-transform: uppercase;
     }
 
-    #app { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+    /* The real mouse cursor is hidden while you are playing: the game draws its own aiming cursor */
+    body.aiming, body.aiming #game { cursor: none; }
 
-    #header {
-      flex: none;
-      height: 10vh;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 min(4vw, 6vh);
+    #game {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
     }
-    #goal { font-weight: 700; font-size: min(3.2vw, 5.6vh); letter-spacing: 0.06em; }
-    #timerBox { display: flex; align-items: center; gap: 0.7em; font-weight: 700; font-size: min(2.8vw, 5vh); letter-spacing: 0.06em; }
-    #timerBox svg { width: 1.4em; height: 1.6em; }
-
-    #stage {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0 16px 16px;
-    }
-    #game { display: block; background: #fff; }
 
     /* ================= POPUP STYLE (identical in every level) =================
        Every pop-up (how to play, win, lose) has the same size, the same text sizes
@@ -114,48 +107,38 @@
 </head>
 <body>
 
-  <div id="app">
-    <div id="header">
-      <div id="goal">Stand on the word</div>
-      <div id="timerBox">
-        <span id="time">0:30.0</span>
-        <svg viewBox="0 0 48 56" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" aria-hidden="true">
-          <line x1="18" y1="4" x2="30" y2="4"></line>
-          <line x1="24" y1="4" x2="24" y2="10"></line>
-          <circle cx="24" cy="32" r="19"></circle>
-          <line x1="24" y1="32" x2="33" y2="22"></line>
-        </svg>
-      </div>
-    </div>
-    <div id="stage"><canvas id="game"></canvas></div>
-  </div>
+  <canvas id="game"></canvas>
 
+  <!-- How to play pop-up: only goes away when the player presses space -->
   <div id="intro" class="overlay">
     <div class="box">
       <div class="main">
-        <p class="big">Read the word.</p>
+        <h2>Spot the odd shield</h2>
+        <p>One knight's shield is a different color.</p>
+        <p>Aim with the mouse. Click to shoot it before they charge.</p>
       </div>
-      <p class="small">Use WASD to move</p>
       <p class="small">Press space to start</p>
     </div>
   </div>
 
+  <!-- Win pop-up -->
   <div id="win" class="overlay hidden">
     <div class="box">
       <div class="main">
-        <h2>You did it.</h2>
-        
+        <h2>Perfect eye.</h2>
+        <p>Every odd shield found.</p>
       </div>
       <p class="small">Press space for the next level</p>
       <p class="small">Press R to play again</p>
     </div>
   </div>
 
+  <!-- Lose pop-up -->
   <div id="lose" class="overlay hidden">
     <div class="box">
       <div class="main">
-        <h2>Whoops.</h2>
-        <p>That was the wrong color.</p>
+        <h2 id="loseTitle">Trampled.</h2>
+        <p id="loseCaption">The knights charged.</p>
       </div>
       <p class="small">Press space to continue</p>
       <p class="small">Press R to play again</p>
@@ -164,218 +147,635 @@
 
   <script src="sfx.js"></script>
   <script>
-    // ---------- Settings you can change ----------
-    const COLS = 12, ROWS = 9;        // the play area, in cells (4:3)
-    const SPEED = 4.6;                // your speed, in cells per second
-    const PLAYER = 0.3;               // size of the black square, in cells
-    const HITBOX = 0.24;              // the part of the square that can actually be hit
-    const LEVELS_PAGE = 'levels.html';
-    const NEXT_LEVEL_PAGE = 'levels.html';
-    const FONT = 'VT323, "Courier New", monospace';
+    // =====================================================================
+    //  THE COLORS  -  "Odd Shield Out"
+    //  A shooter. A squad of knights marches in. Every shield is the same color except one.
+    //  Aim with the mouse, click to shoot the odd one before the timer runs out,
+    //  or the knights charge and trample you.
+    // =====================================================================
 
-    // ---------- Page elements ----------
+    // ---------- Settings you can change ----------
+    const LEVELS_PAGE = 'levels.html';
+    const NEXT_LEVEL_PAGE = 'alignment.html';   // where "space" goes after you win
+
+    const VH = 900;                                   // the game world is always 900 units tall (it scales to your screen)
+    const ROUNDS = 6;                                 // how many rounds to win
+    const ROUND_TIME   = [12, 11, 10, 10, 9, 9];      // seconds you get in each round
+    const KNIGHTS      = [6, 8, 10, 12, 14, 16];      // how many knights in each round
+    const ROWS         = [2, 2, 2, 3, 3, 3];          // how many rows they stand in
+    const HUE_DIFF     = [62, 40, 26, 18, 13, 10];    // how different the odd shield's hue is (degrees, smaller = harder)
+    const SHIELD_SAT   = 64, SHIELD_LIT = 52;         // saturation and lightness of every shield (percent)
+    const WRONG_PENALTY = 2;                          // seconds lost for shooting the wrong knight
+    const SHOT_COOLDOWN = 0.34;                       // seconds between shots
+    const WARN_AT = 0.38;                             // when this fraction of the time is left, the knights get restless
+    const CHARGE_TIME = 1.25;                         // how long the final charge takes
+
+    // ---------- Setup ----------
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
-    const stage = document.getElementById('stage');
-    const timeEl = document.getElementById('time');
     const introEl = document.getElementById('intro');
     const winEl = document.getElementById('win');
     const loseEl = document.getElementById('lose');
 
-    // ---------- State ----------
-    let cell = 40, cw = 0, ch = 0, dpr = 1;
-    let state = 'intro';              // 'intro' -> 'playing' -> 'won' or 'lost'
-    let gameTime = 0, endTime = 0, shake = 0;
-    const keys = {};
-    const player = { x: COLS / 2, y: ROWS / 2 };
+    let W = 0, H = 0, dpr = 1, S = 1, WW = 1600, CX = 800;
+    // phases: intro, entering, live, flying, hitpause, leaving, charging, victory, won, lost
+    let phase = 'intro', phaseT = 0, clock = 0, endTime = 0;
+    let round = 0, timeLeft = 10, roundTotal = 10, cooldown = 0;
+    let knights = [], particles = [], flyers = [], floats = [], bolt = null;
+    let shake = 0, flashW = 0, flashR = 0, banner = 0, lastTick = 0, lastStep = 0, lastRumble = 0;
+    const mouse = { x: 800, y: 450, over: null, kick: 0 };
+    const bow = { ang: -Math.PI / 2, recoil: 0 };
+    let hitKnight = null, lastShotWrong = false;
 
-    function rand(min, max) { return min + Math.random() * (max - min); }
-    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
-    function formatTime(ms) {
-      const tenths = Math.floor(Math.max(0, ms) / 100);
-      const m = Math.floor(tenths / 600), s = Math.floor(tenths / 10) % 60;
-      return m + ':' + String(s).padStart(2, '0') + '.' + (tenths % 10);
-    }
-    // Draw text. Sizes are in cells. align: 'left', 'center' or 'right'.
-    function txt(str, x, y, size, color, align, weight) {
-      ctx.font = (weight || 400) + ' ' + size + 'px ' + FONT;
-      ctx.fillStyle = color || '#000';
-      ctx.textAlign = align || 'left';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText(str, x, y);
-    }
+    function rand(a, b) { return a + Math.random() * (b - a); }
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function easeOut(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
+    function easeIn(t) { t = clamp(t, 0, 1); return t * t * t; }
+    function easeBack(t) { t = clamp(t, 0, 1); const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); }
+    function hsl(h, s, l) { return 'hsl(' + (((h % 360) + 360) % 360).toFixed(1) + ',' + s + '%,' + l + '%)'; }
 
     function resize() {
-      const r = stage.getBoundingClientRect();
-      const pad = 8;
-      cell = Math.max(20, Math.floor(Math.min((r.width - pad) / COLS, (r.height - pad) / ROWS)));
-      cw = COLS * cell;
-      ch = ROWS * cell;
+      W = window.innerWidth; H = window.innerHeight;
       dpr = window.devicePixelRatio || 1;
-      canvas.style.width = cw + 'px';
-      canvas.style.height = ch + 'px';
-      canvas.width = Math.round(cw * dpr);
-      canvas.height = Math.round(ch * dpr);
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      S = H / VH; WW = W / S; CX = WW / 2;
+      if (knights.length && (phase === 'intro')) layoutKnights();
     }
 
-    // ---------- Hits, win and lose ----------
-    function hit() { SFX.hit(); shake = 0.1; loseGame(); }
-    function winGame() {
-      if (state !== 'playing') return;
-      state = 'won';
-      SFX.victory();
-      endTime = performance.now();
-      winEl.classList.remove('hidden');
+    // ---------- Sound (built on the same audio context as sfx.js) ----------
+    let AC = null, OUT = null;
+    function audio() {
+      const c = (window.SFX && SFX.unlock) ? SFX.unlock() : null;
+      if (c && !AC) { AC = c; OUT = AC.createGain(); OUT.gain.value = 0.55; OUT.connect(AC.destination); }
+      return AC;
     }
-    function loseGame() {
-      if (state !== 'playing') return;
-      state = 'lost';
-      SFX.defeat();
-      endTime = performance.now();
-      loseEl.classList.remove('hidden');
+    function tone(freq, dur, type, vol, freqEnd, delay) {
+      if (!audio()) return;
+      const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
+      o.type = type || 'square';
+      o.frequency.setValueAtTime(freq, t);
+      if (freqEnd) o.frequency.exponentialRampToValueAtTime(Math.max(1, freqEnd), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(OUT); o.start(t); o.stop(t + dur + 0.02);
     }
-    function startGame() {
-      SFX.start();
-      state = 'playing';
-      introEl.classList.add('hidden');
+    function noise(dur, vol, cutoff, cutoffEnd, delay) {
+      if (!audio()) return;
+      const t = AC.currentTime + (delay || 0), len = Math.max(1, Math.floor(AC.sampleRate * dur));
+      const buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = AC.createBufferSource(); src.buffer = buf;
+      const f = AC.createBiquadFilter(); f.type = 'lowpass';
+      f.frequency.setValueAtTime(cutoff || 1500, t);
+      if (cutoffEnd) f.frequency.exponentialRampToValueAtTime(Math.max(40, cutoffEnd), t + dur);
+      const g = AC.createGain();
+      g.gain.setValueAtTime(vol || 0.3, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f); f.connect(g); g.connect(OUT); src.start(t); src.stop(t + dur + 0.02);
+    }
+    const SND = {
+      shoot()  { noise(0.1, 0.22, 5200, 900); tone(1150, 0.1, 'sawtooth', 0.09, 170); tone(90, 0.12, 'sine', 0.2, 50); },
+      miss()   { tone(150, 0.12, 'sine', 0.22, 60, 0.08); noise(0.07, 0.14, 1200, 300, 0.08); },
+      clank(d) { d = d || 0.08; noise(0.14, 0.3, 6500, 1400, d); tone(640, 0.2, 'square', 0.1, 300, d); tone(960, 0.13, 'square', 0.06, 470, d); },
+      right()  { this.clank(0.07); noise(0.3, 0.3, 4000, 300, 0.1); setTimeout(function () { SFX.lock(); }, 140); tone(1318, 0.18, 'square', 0.08, 0, 0.3); },
+      wrong()  { this.clank(0.07); setTimeout(function () { SFX.wrong(); }, 120); },
+      tick()   { tone(1000, 0.045, 'square', 0.06); },
+      step()   { tone(78, 0.11, 'sine', 0.2, 42); noise(0.05, 0.11, 600, 160); },
+      horn()   { tone(147, 1.0, 'sawtooth', 0.13, 135); tone(220, 1.0, 'sawtooth', 0.09, 205); tone(294, 0.9, 'square', 0.04, 280); },
+      rumble(p){ noise(0.12, 0.09 + 0.3 * p, 500, 120); tone(55, 0.12, 'sine', 0.12 + 0.2 * p, 35); },
+      round()  { tone(523, 0.08, 'square', 0.09); tone(784, 0.12, 'square', 0.09, 0, 0.07); },
+      whoosh() { noise(0.35, 0.16, 2500, 500); }
+    };
+
+    // ---------- Knights ----------
+    const ROW_LAYOUT = {
+      2: { y: [575, 735], s: [0.88, 1.08] },
+      3: { y: [520, 630, 745], s: [0.74, 0.9, 1.06] }
+    };
+    function rowCounts(n, rows) {
+      const out = [], base = Math.floor(n / rows);
+      for (let r = 0; r < rows; r++) out.push(base);
+      for (let r = 0; r < n - base * rows; r++) out[r]++;
+      return out;
     }
 
-    // ================= THIS LEVEL =================
-
-    // THE COLORS: a word appears, written in the wrong color. Stand on the color it NAMES.
-    const TIME_LIMIT = 30, WIN_BY_TIME = true;
-    const NAMES = ['RED', 'GREEN', 'BLUE'];
-    const ZONE = ['#e93524', '#7bfb50', '#0615f4'];       // same colors as the title screen
-    const INK = ['#e93524', '#7bfb50', '#4a58ff'];        // how the word is written (blue is a little lighter so it can be read)
-    let round = null, pause = 0.8, flash = null;
-
-    function zoneAt(x) { return Math.min(2, Math.floor(x / (COLS / 3))); }
-
-    function levelInit() {}
-
-    function newRound() {
-      const word = Math.floor(Math.random() * 3);
-      let ink;
-      do { ink = Math.floor(Math.random() * 3); } while (ink === word);   // never written in its own color
-      const not = gameTime > 10 && Math.random() < 0.4;                   // later on: "NOT RED" = any other color
-      round = { word: word, ink: ink, not: not, dur: Math.max(2.1, 3.3 - gameTime * 0.04), age: 0 };
-    }
-
-    function levelUpdate(dt) {
-      if (flash) { flash.age += dt; if (flash.age > 0.6) flash = null; }
-      if (state !== 'playing') return;
-      if (!round) { pause -= dt; if (pause <= 0) newRound(); return; }
-      round.age += dt;
-      if (round.age >= round.dur) {
-        const z = zoneAt(player.x);
-        const ok = round.not ? z !== round.word : z === round.word;
-        flash = { word: round.word, not: round.not, ok: ok, age: 0 };
-        if (ok) { SFX.lock(); round = null; pause = 0.7; }
-        else { SFX.hit(); shake = 0.1; loseGame(); }
-      }
-    }
-
-    function levelDraw(now) {
-      const w = COLS / 3;
-      for (let i = 0; i < 3; i++) {
-        ctx.fillStyle = ZONE[i];
-        ctx.fillRect(i * w, 0, w, ROWS);
-      }
-      if (flash) {                                         // show which color was right
-        ctx.fillStyle = 'rgba(255,255,255,' + (0.55 * (1 - flash.age / 0.6)) + ')';
-        for (let i = 0; i < 3; i++) {
-          const right = flash.not ? i !== flash.word : i === flash.word;
-          if (right) ctx.fillRect(i * w, 0, w, ROWS);
+    function buildRound(i) {
+      const n = KNIGHTS[i], rows = ROWS[i], counts = rowCounts(n, rows);
+      const hue = rand(0, 360), sign = Math.random() < 0.5 ? -1 : 1;
+      const base = hsl(hue, SHIELD_SAT, SHIELD_LIT), odd = hsl(hue + sign * HUE_DIFF[i], SHIELD_SAT, SHIELD_LIT);
+      const oddIndex = Math.floor(Math.random() * n);
+      knights = [];
+      let id = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < counts[r]; c++) {
+          knights.push({
+            id: id, row: r, col: c, count: counts[r], isOdd: id === oddIndex,
+            color: id === oddIndex ? odd : base, baseColor: base,
+            phase: rand(0, 6.28), dir: (id % 2 ? 1 : -1), jx: rand(-12, 12), jy: rand(-6, 6),
+            x: 0, y: 0, s: 1, off: 0, fall: 0, lean: 0, hop: 0, dead: false, shield: true, run: 0, chargeDelay: 0, chargeP: 0
+          });
+          id++;
         }
       }
-      // the word
-      ctx.fillStyle = '#000';
-      ctx.fillRect(2.4, 0.6, 7.2, 2.5);
-      if (round) {
-        const label = (round.not ? 'NOT ' : '') + NAMES[round.word];
-        txt(label, COLS / 2, 2.15, 1.5, INK[round.ink], 'center');
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(2.8, 2.65, 6.4 * (1 - round.age / round.dur), 0.14);
-      } else if (state === 'intro') {
-        txt('READY?', COLS / 2, 2.15, 1.5, '#fff', 'center');
+      layoutKnights();
+    }
+
+    function layoutKnights() {
+      const rows = ROWS[round], lay = ROW_LAYOUT[rows], avail = Math.min(WW - 200, 1400);
+      let most = 0; knights.forEach(function (k) { most = Math.max(most, k.count); });
+      const gap = Math.min(260, avail / (most + 0.5));              // one spacing for every row...
+      knights.forEach(function (k) {
+        const s = lay.s[k.row];
+        const half = (k.row % 2) ? gap / 2 : 0;                     // ...with every other row shifted half a step, so nobody hides a shield
+        k.s = s;
+        k.x = CX + (k.col - (k.count - 1) / 2) * gap + half - gap / 4 + k.jx * 0.5;
+        k.y = lay.y[k.row] + k.jy;
+      });
+      // the front row charges first, the back rows a moment later
+      knights.forEach(function (k) { k.chargeDelay = (k.row === rows - 1 ? 0 : (rows - 1 - k.row) * 0.2) + Math.random() * 0.08; });
+    }
+
+    function rr(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+    }
+    function shieldPath() {
+      ctx.beginPath();
+      ctx.moveTo(-30, -138); ctx.lineTo(30, -138); ctx.lineTo(30, -102);
+      ctx.quadraticCurveTo(30, -72, 0, -54); ctx.quadraticCurveTo(-30, -72, -30, -102); ctx.closePath();
+    }
+    function drawShield(color) {
+      shieldPath(); ctx.fillStyle = color; ctx.fill();
+      ctx.save(); shieldPath(); ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,0.13)';                     // same soft highlight on every shield
+      ctx.beginPath(); ctx.moveTo(-30, -138); ctx.lineTo(2, -138); ctx.lineTo(-30, -70); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      shieldPath(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#25272c'; ctx.stroke();
+      ctx.save(); ctx.scale(0.8, 0.8); ctx.translate(0, -17); shieldPath();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.stroke(); ctx.restore();
+    }
+
+    const STEEL = '#9ba1ab', STEEL_D = '#5f6570', STEEL_L = '#c3c8d0', INK = '#2a2d33';
+    // Draws one knight standing with feet at (0,0), facing you. Everything is neutral grey except the shield.
+    function drawKnight(k, o) {
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath(); ctx.ellipse(0, 3 * o.sc, 50 * o.sc * (1 - o.hop * 0.003), 10 * o.sc, 0, 0, 6.2832); ctx.fill();
+      ctx.translate(0, -o.hop * o.sc);
+      ctx.scale(o.sc, o.sc);
+      ctx.rotate(o.fall + o.lean);
+      ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = INK;
+
+      // legs
+      const sw = Math.sin(o.run) * 0.55;
+      for (let side = -1; side <= 1; side += 2) {
+        ctx.save(); ctx.translate(side * 13, -64); ctx.rotate(side * sw * (o.run ? 1 : 0));
+        ctx.fillStyle = STEEL_D; rr(-9, 0, 18, 62, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = INK; rr(-11, 52, 24, 12, 4); ctx.fill();
+        ctx.restore();
+      }
+      // sword (held at the side)
+      ctx.save(); ctx.translate(-47, -108); ctx.rotate(-0.12 + (o.sword || 0));
+      ctx.fillStyle = '#dde1e8'; ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-4, -72); ctx.lineTo(0, -82); ctx.lineTo(4, -72); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = STEEL_D; rr(-13, -2, 26, 6, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = INK; rr(-3, 4, 6, 16, 2); ctx.fill();
+      ctx.restore();
+      // torso + belt
+      ctx.fillStyle = STEEL; rr(-33, -134, 66, 76, 11); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = STEEL_L; rr(-27, -128, 12, 58, 5); ctx.fill();
+      ctx.fillStyle = STEEL_D; ctx.fillRect(-33, -72, 66, 9); ctx.strokeRect(-33, -72, 66, 9);
+      // shoulders
+      ctx.fillStyle = STEEL_L;
+      [-36, 36].forEach(function (sx) { ctx.beginPath(); ctx.arc(sx, -122, 13, 0, 6.2832); ctx.fill(); ctx.stroke(); });
+      // helmet
+      ctx.fillStyle = STEEL_L;
+      ctx.beginPath(); ctx.moveTo(-19, -134); ctx.lineTo(-19, -160); ctx.arc(0, -160, 19, Math.PI, 0); ctx.lineTo(19, -134); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = INK; ctx.fillRect(-14, -158, 28, 6);
+      ctx.fillRect(-1.5, -152, 3, 18);
+      ctx.fillStyle = '#3a3d44'; ctx.beginPath(); ctx.ellipse(0, -182, 6, 11, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
+      // shield (the only color on the whole knight)
+      if (k.shield) {
+        ctx.save(); ctx.translate(o.shieldKick || 0, 0); drawShield(k.color); ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // ---------- Scene ----------
+    const HORIZON = 408;
+    function drawScene(urgency) {
+      // everything is neutral grey so the shield colors are judged fairly
+      ctx.fillStyle = '#d3d3d3'; ctx.fillRect(0, 0, WW, HORIZON);
+      ctx.fillStyle = '#dcdcdc';
+      for (let i = -3; i <= 3; i++) {                               // tall arched windows
+        const wx = CX + i * 250 + 125 - 125, ww = 118;
+        if (Math.abs(i) < 7) {
+          ctx.beginPath(); ctx.moveTo(wx - ww / 2, HORIZON - 40); ctx.lineTo(wx - ww / 2, 120);
+          ctx.arc(wx, 120, ww / 2, Math.PI, 0); ctx.lineTo(wx + ww / 2, HORIZON - 40); ctx.closePath(); ctx.fill();
+        }
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.07)'; ctx.lineWidth = 2;        // stone blocks
+      for (let y = 40; y < HORIZON; y += 56) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WW, y); ctx.stroke(); }
+      ctx.fillStyle = '#b9b9b9'; ctx.fillRect(0, HORIZON, WW, VH - HORIZON);
+      ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(0, HORIZON - 14, WW, 14);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;  // floor lines toward the horizon
+      for (let i = -14; i <= 14; i++) { ctx.beginPath(); ctx.moveTo(CX + i * 60, HORIZON); ctx.lineTo(CX + i * 340, VH + 20); ctx.stroke(); }
+      for (let i = 1; i < 8; i++) { const y = HORIZON + Math.pow(i / 8, 1.8) * (VH - HORIZON); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WW, y); ctx.stroke(); }
+    }
+
+    // ---------- Knight animation state ----------
+    function knightPose(k) {
+      let x = k.x, y = k.y, sc = k.s, run = 0, lean = 0, hop = 0, fall = k.fall, sword = 0, shieldKick = 0;
+      const t = clock + k.phase;
+      const urgency = (phase === 'live') ? clamp(1 - timeLeft / (roundTotal * WARN_AT), 0, 1) : 0;
+      if (phase === 'entering') {
+        const p = clamp((phaseT - k.row * 0.1 - k.col * 0.03) / 0.95, 0, 1);
+        x += k.dir * 1500 * (1 - easeOut(p));
+        if (p < 1) { run = t * 13; hop = Math.abs(Math.sin(t * 6.5)) * 9; lean = 0.05 * k.dir * -1; }
+      } else if (phase === 'leaving') {
+        const p = clamp((phaseT - k.row * 0.05) / 0.5, 0, 1);
+        x += k.dir * 1500 * easeIn(p);
+        run = t * 14; hop = Math.abs(Math.sin(t * 7)) * 9; lean = -0.05 * k.dir;
+      } else if (phase === 'charging' || phase === 'lost') {
+        const u = clamp((phaseT - k.chargeDelay) / CHARGE_TIME, 0, 1), p = Math.pow(u, 2.3);
+        sc = k.s * (1 + p * 4.6);
+        x = CX + (k.x - CX) * (1 + p * 1.5);
+        y = k.y + p * (VH + 330 - k.y) * 0.95;
+        run = t * 22; hop = Math.abs(Math.sin(t * 11)) * 12 * (1 - p); lean = 0.18 * Math.min(1, u * 4); sword = -0.9;
+      } else if (phase === 'victory') {
+        hop = Math.abs(Math.sin(t * 7 + k.id)) * 26; sword = -0.8 - Math.sin(t * 9) * 0.25;
+      } else if (phase === 'hitpause') {
+        if (!k.dead) { hop = Math.max(0, Math.sin(clamp(phaseT * 3.2 - k.col * 0.07, 0, 1) * Math.PI)) * 16 * (lastShotWrong ? 0 : 1); }
+      } else {
+        // idle: breathing + sway, restless and rattling as time runs out
+        hop = (Math.sin(t * (2.1 + urgency * 5)) * 0.5 + 0.5) * (2 + urgency * 4);
+        sword = Math.sin(t * 1.4) * 0.05;
+        if (urgency > 0) {
+          x += Math.sin(t * 38) * urgency * 2.4;
+          lean = urgency * 0.09 + Math.sin(t * 9) * urgency * 0.025;
+          y += urgency * 16 * k.s;
+          sc = k.s * (1 + urgency * 0.07);
+          sword = -urgency * 0.5 + Math.sin(t * 16) * 0.08 * urgency;
+        }
+        if (k.hitFlash > 0) shieldKick = Math.sin(k.hitFlash * 40) * 4 * k.hitFlash;
+      }
+      return { x: x, y: y, sc: sc, run: run, lean: lean, hop: hop, fall: fall, sword: sword, shieldKick: shieldKick };
+    }
+
+    function hitTest(mx, my) {        // front-most knight under the cursor
+      let best = null;
+      for (let i = 0; i < knights.length; i++) {
+        const k = knights[i]; if (k.dead) continue;
+        const p = knightPose(k), lx = (mx - p.x) / p.sc, ly = (my - p.y) / p.sc;
+        if (lx > -44 && lx < 44 && ly > -196 && ly < 4) { if (!best || k.y > best.y) best = k; }
+      }
+      return best;
+    }
+
+    // ---------- Effects ----------
+    function addParticles(x, y, n, o) {
+      for (let i = 0; i < n; i++) {
+        const a = rand(0, 6.283), sp = rand(o.min || 80, o.max || 400);
+        particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (o.up || 0), g: o.g === undefined ? 900 : o.g,
+          age: 0, life: rand(o.l0 || 0.5, o.l1 || 1), size: rand(o.s0 || 4, o.s1 || 9), color: o.colors ? o.colors[Math.floor(Math.random() * o.colors.length)] : (o.color || '#000'),
+          rot: rand(0, 6), vr: rand(-10, 10), shape: o.shape || 'sq' });
+      }
+    }
+    function addFloat(text, x, y, color, size) { floats.push({ text: text, x: x, y: y, age: 0, life: 1.1, color: color || '#000', size: size || 44 }); }
+
+    // ---------- Game flow ----------
+    function startRound() {
+      buildRound(round);
+      roundTotal = ROUND_TIME[round]; timeLeft = roundTotal;
+      phase = 'entering'; phaseT = 0; banner = 1.6; lastStep = 0; lastTick = 0;
+      SND.round();
+    }
+
+    function startGame() {
+      SFX.start();
+      introEl.classList.add('hidden');
+      document.body.classList.add('aiming');
+      round = 0;
+      startRound();
+    }
+
+    function shoot(mx, my) {
+      if (phase !== 'live' || cooldown > 0) return;
+      cooldown = SHOT_COOLDOWN;
+      const tx = mx, ty = my, hit = hitTest(mx, my);
+      const sx = CX + Math.cos(bow.ang) * 70, sy = VH - 20 + Math.sin(bow.ang) * 70;
+      bolt = { x0: sx, y0: sy, x1: tx, y1: ty, t: 0, dur: 0.1, target: hit };
+      bow.recoil = 1; mouse.kick = 1;
+      phase = 'flying'; phaseT = 0;
+      SND.shoot();
+    }
+
+    function resolveShot() {
+      const k = bolt.target, bx = bolt.x1, by = bolt.y1;
+      phase = 'live'; phaseT = 0;
+      if (!k) { SND.miss(); addParticles(bx, by, 8, { min: 40, max: 180, up: 100, l0: 0.25, l1: 0.5, s0: 2, s1: 5, color: '#555' }); bolt.stick = 0.5; return; }
+      const p = knightPose(k);
+      if (k.isOdd) {
+        // CORRECT
+        lastShotWrong = false; hitKnight = k; k.dead = true; k.shield = false;
+        const sx = p.x, sy = p.y - 96 * p.sc;
+        flyers.push({ x: sx, y: sy, vx: rand(-120, 120), vy: -520, rot: 0, vr: rand(-9, 9), sc: p.sc, color: k.color, age: 0 });
+        addParticles(sx, sy, 34, { min: 120, max: 560, up: 220, l0: 0.6, l1: 1.2, s0: 5, s1: 12, colors: [k.color, k.color, '#ffffff', '#2a2d33'] });
+        shake = 14; flashW = 0.45;
+        addFloat('NICE!', sx, sy - 70, '#000', 64);
+        k.fall = 0.0001;
+        SND.right();
+        phase = 'hitpause'; phaseT = 0;
+      } else {
+        // WRONG
+        lastShotWrong = true; k.hitFlash = 1;
+        timeLeft -= WRONG_PENALTY;
+        shake = 10;
+        addParticles(bx, by, 16, { min: 120, max: 420, up: 120, l0: 0.25, l1: 0.5, s0: 2, s1: 5, colors: ['#fff6c8', '#ffd24a', '#ffffff'] });
+        addFloat('-' + WRONG_PENALTY + 's', p.x, p.y - 190 * p.sc, '#c4161c', 54);
+        floats.push({ text: '✕', x: p.x + 6, y: p.y - 96 * p.sc, age: 0, life: 0.8, color: '#000', size: 70 });
+        SND.wrong();
+        if (timeLeft <= 0) startCharge();
       }
     }
 
-    function drawPlayer() {
-      ctx.fillStyle = '#000';
-      ctx.fillRect(player.x - PLAYER / 2, player.y - PLAYER / 2, PLAYER, PLAYER);
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 0.05;
-      ctx.strokeRect(player.x - PLAYER / 2, player.y - PLAYER / 2, PLAYER, PLAYER);
+    function startCharge() {
+      phase = 'charging'; phaseT = 0; timeLeft = 0; lastRumble = 0;
+      document.body.classList.remove('aiming');
+      SND.horn();
+      addFloat('CHARGE!', CX, 300, '#c4161c', 96);
     }
 
-    // ================= END OF THIS LEVEL =================
+    function finishLose() {
+      phase = 'lost'; endTime = performance.now();
+      SFX.defeat();
+      loseEl.classList.remove('hidden');
+    }
+    function winGame() {
+      phase = 'won'; endTime = performance.now();
+      SFX.victory();
+      document.body.classList.remove('aiming');
+      winEl.classList.remove('hidden');
+    }
 
-    // ---------- Update / draw / main loop ----------
+    // ---------- Update ----------
     function update(dt) {
-      let dx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-      let dy = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
-      if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
-      player.x = clamp(player.x + dx * SPEED * dt, PLAYER / 2, COLS - PLAYER / 2);
-      player.y = clamp(player.y + dy * SPEED * dt, PLAYER / 2, ROWS - PLAYER / 2);
+      clock += dt; phaseT += dt;
+      cooldown = Math.max(0, cooldown - dt);
+      shake = Math.max(0, shake - 38 * dt);
+      flashW = Math.max(0, flashW - 2.6 * dt);
+      flashR = Math.max(0, flashR - 1.6 * dt);
+      banner = Math.max(0, banner - dt);
+      bow.recoil = Math.max(0, bow.recoil - dt * 5);
+      mouse.kick = Math.max(0, mouse.kick - dt * 5);
 
-      gameTime += dt;
-      shake *= Math.max(0, 1 - 8 * dt);
-      levelUpdate(dt);
+      // the crossbow smoothly turns to follow the cursor
+      let target = Math.atan2(mouse.y - (VH - 20), mouse.x - CX);
+      target = clamp(target, -Math.PI + 0.22, -0.22);
+      bow.ang += (target - bow.ang) * Math.min(1, dt * 18);
 
-      if (state === 'playing' && gameTime >= TIME_LIMIT) {
-        if (WIN_BY_TIME) winGame(); else loseGame();
+      knights.forEach(function (k) {
+        if (k.hitFlash) k.hitFlash = Math.max(0, k.hitFlash - dt * 3);
+        if (k.dead && k.fall) k.fall = Math.max(-1.45, k.fall - dt * 5.5 * (1 + Math.abs(k.fall)));   // knocked backwards
+      });
+
+      mouse.over = (phase === 'live') ? hitTest(mouse.x, mouse.y) : null;
+
+      if (phase === 'entering') {
+        if (phaseT - lastStep > 0.19 && phaseT < 1.0) { lastStep = phaseT; SND.step(); }
+        if (phaseT > 1.25) { phase = 'live'; phaseT = 0; }
+      } else if (phase === 'live' || phase === 'flying') {
+        timeLeft -= dt;
+        const urg = clamp(1 - timeLeft / (roundTotal * WARN_AT), 0, 1);
+        if (urg > 0 && clock - lastTick > 1.0 - urg * 0.75) { lastTick = clock; SND.tick(); }
+        if (timeLeft <= 0) startCharge();
+      }
+      if (phase === 'flying' && bolt) {
+        bolt.t += dt;
+        if (bolt.t >= bolt.dur) { resolveShot(); }
+      } else if (bolt && bolt.stick !== undefined) {
+        bolt.stick -= dt; if (bolt.stick <= 0) bolt = null;
+      } else if (bolt && phase !== 'flying') { /* bolt already resolved */ }
+
+      if (phase === 'hitpause') {
+        if (phaseT > 1.15) {
+          if (round >= ROUNDS - 1) {
+            phase = 'victory'; phaseT = 0; SND.whoosh();
+            for (let i = 0; i < 90; i++) addParticles(rand(0, WW), rand(-300, 0), 1, { min: 0, max: 60, g: 260, l0: 2.2, l1: 3.2, s0: 7, s1: 14, colors: [hsl(0, 70, 55), hsl(50, 90, 55), hsl(130, 60, 45), hsl(210, 75, 55), hsl(290, 60, 55), '#fff'] });
+          } else { phase = 'leaving'; phaseT = 0; SND.whoosh(); }
+        }
+      } else if (phase === 'leaving') {
+        if (phaseT > 0.75) { round++; startRound(); }
+      } else if (phase === 'charging') {
+        const ahead = phaseT * 9;
+        if (phaseT - lastRumble > 0.12) { lastRumble = phaseT; SND.rumble(clamp(phaseT / CHARGE_TIME, 0, 1)); }
+        if (!this.crashed && phaseT > CHARGE_TIME + 0.1) {
+          this.crashed = true; shake = 36; flashW = 1; flashR = 1; SFX.crash();
+        }
+        if (phaseT > CHARGE_TIME + 1.0) { this.crashed = false; finishLose(); }
+        if (Math.random() < dt * 40 * Math.min(1, phaseT)) addParticles(rand(0, WW), rand(HORIZON + 60, VH), 1, { min: 20, max: 120, up: 60, g: -30, l0: 0.6, l1: 1.1, s0: 14, s1: 34, color: 'rgba(120,120,120,0.35)', shape: 'dust' });
+      } else if (phase === 'victory') {
+        if (phaseT > 2.2) winGame();
+      }
+
+      flyers.forEach(function (f) { f.age += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 1500 * dt; f.rot += f.vr * dt; });
+      flyers = flyers.filter(function (f) { return f.y < VH + 300; });
+      particles.forEach(function (p) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.rot += p.vr * dt; });
+      particles = particles.filter(function (p) { return p.age < p.life; });
+      floats.forEach(function (f) { f.age += dt; f.y -= 46 * dt; });
+      floats = floats.filter(function (f) { return f.age < f.life; });
+    }
+
+    // ---------- Drawing ----------
+    function drawHUD() {
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#000';
+      ctx.font = '700 40px VT323, "Courier New", monospace';
+      ctx.textAlign = 'left'; ctx.fillText('ROUND ' + (round + 1) + '/' + ROUNDS, 34, 38);
+      ctx.textAlign = 'right';
+      const t = Math.max(0, timeLeft);
+      ctx.fillText(phase === 'live' || phase === 'flying' ? t.toFixed(1) + 's' : '', WW - 34, 38);
+      // time bar
+      const bw = Math.min(640, WW * 0.4), bx = CX - bw / 2, by = 22, frac = clamp(timeLeft / roundTotal, 0, 1);
+      ctx.fillStyle = '#fff'; ctx.fillRect(bx - 4, by - 4, bw + 8, 34);
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 4; ctx.strokeRect(bx, by, bw, 26);
+      const urg = clamp(1 - timeLeft / (roundTotal * WARN_AT), 0, 1), pulse = urg > 0 ? (Math.sin(clock * (8 + urg * 14)) * 0.5 + 0.5) : 0;
+      ctx.fillStyle = urg > 0 ? 'rgb(' + Math.round(40 + pulse * 150) + ',10,15)' : '#000';
+      ctx.fillRect(bx + 4, by + 4, (bw - 8) * frac, 18);
+      // round pips
+      for (let i = 0; i < ROUNDS; i++) {
+        const px = CX - (ROUNDS - 1) * 16 + i * 32, py = 72;
+        ctx.beginPath(); ctx.arc(px, py, 8, 0, 6.2832);
+        ctx.fillStyle = i < round || (i === round && (phase === 'hitpause' || phase === 'leaving' || phase === 'victory')) ? '#000' : '#fff'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.stroke();
       }
     }
 
-    function draw(now) {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, cw, ch);
-      const sx = (Math.random() - 0.5) * shake * cell * 2;
-      const sy = (Math.random() - 0.5) * shake * cell * 2;
-      ctx.setTransform(dpr * cell, 0, 0, dpr * cell, sx * dpr, sy * dpr);
-      levelDraw(now);
-      drawPlayer();
+    function drawCrossbow() {
+      ctx.save();
+      ctx.translate(CX, VH + 26);
+      ctx.rotate(bow.ang + Math.PI / 2);
+      ctx.translate(0, bow.recoil * 22);
+      ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = INK;
+      ctx.fillStyle = '#4b4f58'; rr(-14, -70, 28, 150, 8); ctx.fill(); ctx.stroke();          // stock
+      ctx.fillStyle = '#6d7480'; rr(-6, -96, 12, 60, 4); ctx.fill(); ctx.stroke();            // rail
+      ctx.lineWidth = 10; ctx.strokeStyle = '#2f3238'; ctx.lineCap = 'round';                 // bow limbs
+      ctx.beginPath(); ctx.moveTo(-86, -34); ctx.quadraticCurveTo(0, -88 + bow.recoil * 10, 86, -34); ctx.stroke();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = '#e9e9e9';                                        // string
+      ctx.beginPath(); ctx.moveTo(-86, -34); ctx.lineTo(0, -34 + 26 * (1 - bow.recoil)); ctx.lineTo(86, -34); ctx.stroke();
+      if (bow.recoil < 0.4 && !(bolt && phase === 'flying')) {                                 // loaded bolt
+        ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.fillStyle = '#dde1e8';
+        ctx.beginPath(); ctx.moveTo(0, -60); ctx.lineTo(0, -108); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-6, -104); ctx.lineTo(0, -122); ctx.lineTo(6, -104); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
     }
 
+    function drawBolt() {
+      if (!bolt) return;
+      if (phase === 'flying') {
+        const p = clamp(bolt.t / bolt.dur, 0, 1), e = p;
+        const hx = bolt.x0 + (bolt.x1 - bolt.x0) * e, hy = bolt.y0 + (bolt.y1 - bolt.y0) * e;
+        const a = Math.atan2(bolt.y1 - bolt.y0, bolt.x1 - bolt.x0);
+        ctx.save(); ctx.translate(hx, hy); ctx.rotate(a);
+        ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-120, 0); ctx.lineTo(-30, 0); ctx.stroke();
+        ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.beginPath(); ctx.moveTo(-46, 0); ctx.lineTo(0, 0); ctx.stroke();
+        ctx.fillStyle = '#dde1e8'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(18, 0); ctx.lineTo(0, 7); ctx.closePath(); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+        ctx.restore();
+      } else if (bolt.stick !== undefined) {    // a missed bolt stays stuck in the wall / floor for a moment
+        const a = Math.atan2(bolt.y1 - bolt.y0, bolt.x1 - bolt.x0);
+        ctx.save(); ctx.globalAlpha = clamp(bolt.stick * 2.5, 0, 1); ctx.translate(bolt.x1, bolt.y1); ctx.rotate(a);
+        ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-50, 0); ctx.lineTo(0, 0); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-50, 0); ctx.lineTo(-58, -7); ctx.moveTo(-50, 0); ctx.lineTo(-58, 7); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawCrosshair() {
+      if (!(phase === 'live' || phase === 'flying' || phase === 'hitpause' || phase === 'entering' || phase === 'leaving')) return;
+      const over = !!mouse.over, r = (over ? 17 : 24) + mouse.kick * 14 + Math.sin(clock * 3) * 0.8;
+      ctx.save(); ctx.translate(mouse.x, mouse.y); ctx.rotate(mouse.kick * 0.6);
+      [[7, '#fff'], [3.2, '#000']].forEach(function (st) {
+        ctx.lineWidth = st[0]; ctx.strokeStyle = st[1]; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.2832); ctx.stroke();
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; ctx.moveTo(Math.cos(a) * (r - 8), Math.sin(a) * (r - 8)); ctx.lineTo(Math.cos(a) * (r + 14), Math.sin(a) * (r + 14)); }
+        ctx.stroke();
+      });
+      ctx.fillStyle = '#000'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 3, 0, 6.2832); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#d3d3d3'; ctx.fillRect(0, 0, W, H);
+      ctx.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
+      if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      ctx.lineCap = 'round';
+
+      drawScene();
+      // knights, back to front (while charging they are drawn in the order they arrive)
+      const list = knights.slice().sort(function (a, b) { return a.y - b.y; });
+      list.forEach(function (k) { drawKnight(k, Object.assign({ x: 0, y: 0, sc: 1 }, knightPose(k))); });
+
+      flyers.forEach(function (f) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.sc, f.sc); ctx.translate(0, 96); ctx.lineJoin = 'round'; drawShield(f.color); ctx.restore(); });
+      particles.forEach(function (p) {
+        ctx.globalAlpha = clamp(1 - p.age / p.life, 0, 1);
+        ctx.fillStyle = p.color;
+        if (p.shape === 'dust') { ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1 + p.age), 0, 6.2832); ctx.fill(); }
+        else { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6); ctx.restore(); }
+      });
+      ctx.globalAlpha = 1;
+      drawBolt();
+      drawCrossbow();
+
+      // restless-knights vignette
+      if (phase === 'live' || phase === 'flying') {
+        const urg = clamp(1 - timeLeft / (roundTotal * WARN_AT), 0, 1);
+        if (urg > 0) {
+          const g = ctx.createRadialGradient(CX, VH / 2, VH * 0.45, CX, VH / 2, VH * 0.95);
+          const pulse = Math.sin(clock * (7 + urg * 12)) * 0.5 + 0.5;
+          g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, 'rgba(120,0,0,' + (urg * (0.22 + pulse * 0.2)) + ')');
+          ctx.fillStyle = g; ctx.fillRect(-50, -50, WW + 100, VH + 100);
+        }
+      }
+      if (flashR > 0) { ctx.fillStyle = 'rgba(160,0,0,' + (flashR * 0.5) + ')'; ctx.fillRect(-50, -50, WW + 100, VH + 100); }
+      if (flashW > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (flashW * 0.6) + ')'; ctx.fillRect(-50, -50, WW + 100, VH + 100); }
+
+      floats.forEach(function (f) {
+        const a = clamp(1 - f.age / f.life, 0, 1), pop = 1 + 0.35 * (1 - easeOut(f.age / 0.18));
+        ctx.save(); ctx.globalAlpha = a; ctx.translate(f.x, f.y); ctx.scale(pop, pop);
+        ctx.font = '700 ' + f.size + 'px VT323, "Courier New", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.strokeText(f.text, 0, 0);
+        ctx.fillStyle = f.color; ctx.fillText(f.text, 0, 0);
+        ctx.restore();
+      });
+
+      if (phase !== 'intro') drawHUD();
+      if (banner > 0 && (phase === 'entering' || phase === 'live')) {
+        const a = clamp(banner / 0.5, 0, 1) * clamp((1.6 - banner) / 0.25, 0, 1);
+        ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 120px VT323, "Courier New", monospace';
+        ctx.lineWidth = 14; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round';
+        const label = 'ROUND ' + (round + 1), yy = 250 - (1 - a) * 20;
+        ctx.strokeText(label, CX, yy); ctx.fillStyle = '#000'; ctx.fillText(label, CX, yy);
+        ctx.restore();
+      }
+      drawCrosshair();
+    }
+
+    // ---------- Main loop ----------
     let last = performance.now();
+    const state = { crashed: false };
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      if (state === 'playing') {
-        update(dt);
-        timeEl.textContent = formatTime((TIME_LIMIT - gameTime) * 1000);
-      }
-      draw(now);
+      if (phase === 'won' || phase === 'lost') { clock += dt; particles.forEach(function (p) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; }); particles = particles.filter(function (p) { return p.age < p.life; }); }
+      else if (phase === 'intro') { clock += dt; bow.ang += (clamp(Math.atan2(mouse.y - (VH - 20), mouse.x - CX), -Math.PI + 0.22, -0.22) - bow.ang) * Math.min(1, dt * 18); }
+      else update.call(state, dt);
+      draw();
       requestAnimationFrame(frame);
     }
+
+    // ---------- Input ----------
+    function toWorld(e) { return { x: e.clientX / S, y: e.clientY / S }; }
+    canvas.addEventListener('pointermove', function (e) { const p = toWorld(e); mouse.x = p.x; mouse.y = p.y; });
+    canvas.addEventListener('pointerdown', function (e) {
+      const p = toWorld(e); mouse.x = p.x; mouse.y = p.y;
+      e.preventDefault();
+      shoot(p.x, p.y);
+    });
+    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     window.addEventListener('keydown', function (e) {
       if (e.code === 'Space') {
         e.preventDefault();
         if (e.repeat) return;
-        if (state === 'intro') {
-          startGame();
-        } else if ((state === 'won' || state === 'lost') && performance.now() - endTime > 700) {
-          window.location.href = (state === 'won') ? NEXT_LEVEL_PAGE : LEVELS_PAGE;
+        if (phase === 'intro') startGame();
+        else if ((phase === 'won' || phase === 'lost') && performance.now() - endTime > 700) {
+          window.location.href = (phase === 'won') ? NEXT_LEVEL_PAGE : LEVELS_PAGE;
         }
         return;
       }
-      if (e.code === 'KeyR' && (state === 'won' || state === 'lost')) {
-        window.location.reload();
-        return;
-      }
-      keys[e.code] = true;
+      if (e.code === 'KeyR' && (phase === 'won' || phase === 'lost')) window.location.reload();
     });
-    window.addEventListener('keyup', function (e) { keys[e.code] = false; });
-    window.addEventListener('blur', function () { for (const k in keys) keys[k] = false; });
     window.addEventListener('resize', resize);
 
-    resize();
-    levelInit();
-    timeEl.textContent = formatTime(TIME_LIMIT * 1000);
-    requestAnimationFrame(frame);
+    // ---------- Start ----------
+    function init() {
+      resize();
+      round = 0;
+      buildRound(0);                       // the first squad is already standing there behind the intro pop-up
+      roundTotal = ROUND_TIME[0]; timeLeft = roundTotal;
+      last = performance.now();
+      requestAnimationFrame(frame);
+    }
+    const fontLoad = (document.fonts && document.fonts.load) ? document.fonts.load('20px VT323') : Promise.resolve();
+    Promise.race([fontLoad, new Promise(function (r) { setTimeout(r, 2500); })]).catch(function () {}).then(init);
   </script>
 
 </body>

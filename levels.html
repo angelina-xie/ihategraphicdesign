@@ -5,153 +5,208 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Levels - Graphic Design Is Killing Me</title>
 
-  <!-- Same pixel font as the title screen (needs an internet connection) -->
+  <!-- Same fonts as the title screen (needs an internet connection) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Chewy&family=Bangers&family=Source+Sans+3:wght@700&display=swap" rel="stylesheet">
 
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
 
-    html, body {
-      width: 100%;
-      min-height: 100%;
-      background: #000;
-    }
+    :root { --u: min(1vw, 1.7vh); --gridw: calc(var(--u) * 78); }
+
+    html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
 
     body {
-      min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 7vh;
-      padding: 4vh 0;
-      font-family: 'VT323', 'Courier New', monospace;
+      gap: calc(var(--u) * 2.6);
+      font-family: 'Luckiest Guy', 'Comic Sans MS', cursive;
       color: #fff;
-      background: #000;
     }
 
-    h1 {
-      font-weight: 700;
-      font-size: min(7vw, 12vh);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+    /* ---------- LEVELS title: same 3D letters as the title screen ---------- */
+    #heading {
+      display: flex; justify-content: center; align-items: center;
+      font-size: calc(var(--u) * 8.5);
+      line-height: 1;
+      white-space: nowrap;
     }
+    .l {
+      display: inline-block;
+      margin: 0 0.07em;
+      transform: translateY(var(--y)) rotate(var(--r));
+    }
+    .g {
+      display: inline-block;
+      color: var(--c);
+      text-shadow:
+        0.008em 0.008em 0 #000, 0.012em 0.012em 0 var(--d), 0.024em 0.024em 0 var(--d), 0.036em 0.036em 0 var(--d),
+        0.048em 0.048em 0 var(--d), 0.060em 0.060em 0 var(--d), 0.072em 0.072em 0 var(--d),
+        0.084em 0.084em 0 var(--d), 0.096em 0.096em 0 var(--d), 0.108em 0.108em 0 var(--d),
+        0.120em 0.120em 0 var(--d), 0.132em 0.132em 0 var(--d), 0.144em 0.144em 0 var(--d);
+      filter: drop-shadow(0.009em 0 0 #000) drop-shadow(-0.009em 0 0 #000)
+              drop-shadow(0 0.009em 0 #000) drop-shadow(0 -0.009em 0 #000);
+      animation: pulse 2.6s ease-in-out infinite;
+      animation-delay: var(--t);
+    }
+    @keyframes pulse { 0%, 100% { scale: 1; } 50% { scale: 1.05; } }
 
+    /* ---------- Level icons (flat, 2D) ---------- */
     #levels {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: min(2.2vw, 3vh);
-      width: min(86vw, 130vh);
-      container-type: inline-size; /* lets the box text scale with the grid width */
+      grid-template-columns: repeat(4, calc(var(--u) * 16.5));
+      gap: calc(var(--u) * 2.6) calc(var(--u) * 4);
     }
 
     .level {
-      aspect-ratio: 4 / 2.6;
-      background: #000;
-      color: #fff;
-      border: 3px solid #fff;
-      padding: 4%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      --c: #e93524; --bg: #2b0805;
+      position: relative;
+      background: none; border: 0; cursor: pointer;
+      font-family: inherit; color: inherit;
+      display: flex; flex-direction: column; align-items: center;
+      gap: calc(var(--u) * 0.9);
+    }
+    .level.red   { --c: #e93524; --bg: #2b0805; }
+    .level.green { --c: #7bfb50; --bg: #0b2a05; }
+    .level.blue  { --c: #0615f4; --bg: #02072e; }
+
+    .icon {
+      width: calc(var(--u) * 9.8); height: calc(var(--u) * 9.8);
+      border: calc(var(--u) * 0.9) solid var(--c);
+      border-radius: 17%;
+      background: var(--bg);
+      color: var(--c);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Source Sans 3', 'Myriad Pro', 'Helvetica Neue', Arial, sans-serif;
+      font-weight: 700;
+      font-size: calc(var(--u) * 5.6);
+      line-height: 1;
+      letter-spacing: -0.01em;
       text-align: center;
-      font-family: 'VT323', 'Courier New', monospace;
+      padding-bottom: 0.06em;
+      transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+    .icon svg { width: 62%; height: 62%; display: block; }
+    .icon svg * { fill: currentColor; }
+
+    .name {
+      color: #fff;
+      font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
       font-weight: 400;
-      font-size: min(2.3vw, 3.8vh);   /* fallback for older browsers */
-      font-size: 2.9cqw;            /* scales with the grid width */
-      line-height: 1.4;
-      text-transform: lowercase;
-      overflow-wrap: anywhere;
-      cursor: pointer;
+      font-size: calc(var(--u) * 1.3);
+      line-height: 1;
+      white-space: nowrap;
     }
 
-    /* The hover color (red, green or blue) is set by the JavaScript below */
-    .level:focus-visible {
-      outline: 3px solid #fff;
-      outline-offset: 4px;
-    }
+    .level:hover .icon, .level:focus-visible .icon { background: var(--c); color: #000; transform: scale(1.07); }
+    .level.blue:hover .icon, .level.blue:focus-visible .icon { color: #fff; }
+    .level:active .icon { transform: scale(0.96); }
+    .level:focus-visible { outline: none; }
+    .level:focus-visible .name { outline: calc(var(--u) * 0.3) solid var(--c); }
 
-    /* Back button (top left) */
+    /* ---------- Back button (same style as PLAY on the title screen) ---------- */
     #back {
       position: fixed;
-      top: 4vh;
-      left: 3vw;
-      font-family: 'VT323', 'Courier New', monospace;
+      top: 3vh; left: 2.5vw;
+      font-family: 'Comic Sans MS', 'Comic Sans', 'Chalkboard SE', cursive;
       font-weight: 700;
-      font-size: min(2.5vw, 4.4vh);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+      font-size: calc(var(--u) * 2);
+      line-height: 1;
       text-decoration: none;
       color: #fff;
-      background: transparent;
-      padding: 0.3em 0.6em;
+      background: #0615f4;
+      border: calc(var(--u) * 0.3) solid #b9b9b9;
+      border-bottom: calc(var(--u) * 0.8) solid #020a7a;
+      padding: calc(var(--u) * 0.6) calc(var(--u) * 1.6) calc(var(--u) * 0.4);
+      transform: rotate(-1.2deg);
+      transition: transform 0.12s ease, filter 0.12s ease;
     }
+    #back:hover, #back:focus-visible { transform: rotate(-1.2deg) scale(1.07); filter: brightness(1.12); outline: none; }
 
-    #back:hover,
-    #back:focus-visible {
-      background: #d9d9d9;
-      color: #000;
-      outline: none;
-    }
+    @media (prefers-reduced-motion: reduce) { .g { animation: none; } }
   </style>
 </head>
 <body>
 
-  <a id="back" href="title.html">&lt; Back</a>
-
-  <h1>Levels</h1>
+  <div id="heading" aria-label="Levels"></div>
 
   <div id="levels">
-    <button class="level" data-level="1">the concept</button>
-    <button class="level" data-level="2">the proposal</button>
-    <button class="level" data-level="3">the grid</button>
-    <button class="level" data-level="4">the font</button>
-    <button class="level" data-level="5">the colors</button>
-    <button class="level" data-level="6">the alignment</button>
-    <button class="level" data-level="7">the revision</button>
-    <button class="level" data-level="8">the presentation</button>
+    <!-- 1: the concept -->
+    <button class="level red" data-level="1">
+      <div class="icon">Cn</div><div class="name">The Concept</div>
+    </button>
+    <!-- 2: the proposal -->
+    <button class="level green" data-level="2">
+      <div class="icon">Pp</div><div class="name">The Proposal</div>
+    </button>
+    <!-- 3: the grid (grid symbol) -->
+    <button class="level blue" data-level="3">
+      <div class="icon"><svg viewBox="0 0 100 100"><rect x="6" y="6" width="38" height="38" rx="4"/><rect x="56" y="6" width="38" height="38" rx="4"/><rect x="6" y="56" width="38" height="38" rx="4"/><rect x="56" y="56" width="38" height="38" rx="4"/></svg></div><div class="name">The Grid</div>
+    </button>
+    <!-- 4: the font -->
+    <button class="level red" data-level="4">
+      <div class="icon">Ft</div><div class="name">The Font</div>
+    </button>
+    <!-- 5: the colors -->
+    <button class="level green" data-level="5">
+      <div class="icon">Cl</div><div class="name">The Colors</div>
+    </button>
+    <!-- 6: the alignment (lines lined up on the left) -->
+    <button class="level blue" data-level="6">
+      <div class="icon"><svg viewBox="0 0 100 100"><rect x="6" y="9" width="88" height="14" rx="3"/><rect x="6" y="31" width="56" height="14" rx="3"/><rect x="6" y="53" width="76" height="14" rx="3"/><rect x="6" y="75" width="40" height="14" rx="3"/></svg></div><div class="name">The Alignment</div>
+    </button>
+    <!-- 7: the revision -->
+    <button class="level red" data-level="7">
+      <div class="icon">Rv</div><div class="name">The Revision</div>
+    </button>
+    <!-- 8: the presentation (slide symbol) -->
+    <button class="level green" data-level="8">
+      <div class="icon"><svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="M6 14h88v54H6z M16 24v34h68V24z"/><rect x="44" y="68" width="12" height="14"/><rect x="26" y="82" width="48" height="10" rx="3"/></svg></div><div class="name">The Presentation</div>
+    </button>
   </div>
+
+  <a id="back" href="title.html">&larr; BACK</a>
 
   <script src="sfx.js"></script>
   <script>
-    // Hover colors: red, green or blue (same colors as the title screen)
-    const hoverColors = [
-      { background: '#e93524', text: '#000000' }, // red
-      { background: '#7bfb50', text: '#000000' }, // green
-      { background: '#0615f4', text: '#ffffff' }  // blue
-    ];
+    // ---------- LEVELS heading (red / green / blue 3D letters, mixed fonts like the title) ----------
+    const COLORS = {
+      red:   ['#e93524', '#7a0f08'],
+      green: ['#7bfb50', '#1f7a10'],
+      blue:  ['#0615f4', '#020a7a']
+    };
+    const ORDER = ['red', 'green', 'blue'];
+    const FONTS = ["'Luckiest Guy'", "'Chewy'", "'Bangers'"];
+    const TILTS = [-4, 3, -2, 5, -3, 2];
+    const YS = [0, -0.04, 0.03, -0.02, 0.04, -0.03];
+    const heading = document.getElementById('heading');
+    'LEVELS'.split('').forEach(function (ch, i) {
+      const cols = COLORS[ORDER[i % 3]];
+      const l = document.createElement('span');
+      l.className = 'l';
+      l.style.setProperty('--r', TILTS[i] + 'deg');
+      l.style.setProperty('--y', YS[i] + 'em');
+      const g = document.createElement('span');
+      g.className = 'g';
+      g.textContent = ch;
+      g.style.setProperty('--c', cols[0]);
+      g.style.setProperty('--d', cols[1]);
+      g.style.setProperty('--t', (-i * 0.4) + 's');
+      g.style.fontFamily = (ch === 'E' || ch === 'L' ? "'Luckiest Guy'" : FONTS[i % FONTS.length]) + ", 'Luckiest Guy', cursive";
+      l.appendChild(g);
+      heading.appendChild(l);
+    });
 
-    // Which page each level opens (add more here as you build them)
+    // Which page each level opens
     const levelPages = { 1: 'theconcept.html', 2: 'proposal.html', 3: 'thegrid.html', 4: 'font.html', 5: 'colors.html', 6: 'alignment.html', 7: 'revision.html', 8: 'presentation.html' };
 
     document.querySelectorAll('.level').forEach(function (button) {
-      // Pick a random R, G or B each time the mouse enters the box
-      button.addEventListener('mouseenter', function () {
-        const pick = hoverColors[Math.floor(Math.random() * hoverColors.length)];
-        button.style.background = pick.background;
-        button.style.color = pick.text;
-      });
-
-      // Back to black with white text when the mouse leaves
-      button.addEventListener('mouseleave', function () {
-        button.style.background = '';
-        button.style.color = '';
-      });
-
-      // Levels that are built open their own page. The rest aren't built yet.
       button.addEventListener('click', function () {
         const page = levelPages[button.dataset.level];
-        if (page) {
-          window.location.href = page;
-        } else {
-          console.log('Level ' + button.dataset.level + ' is not built yet');
-        }
+        if (page) window.location.href = page;
       });
     });
   </script>

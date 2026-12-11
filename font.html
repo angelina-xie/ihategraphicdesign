@@ -607,11 +607,10 @@
       else {
         ctx.font = it.font; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#000';
         const dsz = Math.round(Math.min(it.w, it.h) * 1.3);
-        if (it.sym && it.m >= 1) { ctx.font = dsz + 'px ' + it.sym.f; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.sym.ch, 0, 0); }
-        else if (it.sym && it.m > 0) {
-          ctx.save(); ctx.globalAlpha = 1 - it.m; ctx.rotate(it.m * 0.8); ctx.scale(1 - it.m * 0.4, 1 + it.m * 0.3); ctx.fillText(it.ch, it.ox, it.oy); ctx.restore();
-          ctx.save(); ctx.globalAlpha = it.m; ctx.scale(0.5 + it.m * 0.5, 0.5 + it.m * 0.5); ctx.font = dsz + 'px ' + it.sym.f; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.sym.ch, 0, 0); ctx.restore();
-        } else ctx.fillText(it.ch, it.ox, it.oy);
+        // the letter snaps into its symbol: a quick squash and pop, but it never fades out
+        if (it.sym && it.m >= 0.5) { ctx.save(); const pop = 1 + 0.25 * Math.sin(Math.min(1, (it.m - 0.5) * 2) * Math.PI); ctx.scale(pop, pop); ctx.font = dsz + 'px ' + it.sym.f; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.sym.ch, 0, 0); ctx.restore(); }
+        else if (it.sym && it.m > 0) { ctx.save(); ctx.rotate(it.m * 0.8); ctx.scale(1 - it.m * 0.5, 1 + it.m * 0.4); ctx.fillText(it.ch, it.ox, it.oy); ctx.restore(); }
+        else ctx.fillText(it.ch, it.ox, it.oy);
       }
       ctx.restore();
     }

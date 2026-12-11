@@ -202,6 +202,9 @@
       'Nobody reads the small print so we made it the whole design.', 'Stop trying to read everything.'
     ];
     const LOSE_TITLES = ['Rejected by the editor.', 'Too experimental?', 'Could not read the room.', 'Lost in translation.', 'Communication is optional.'];
+    const DING = ['Wingdings', '"Wingdings 2"', '"Wingdings 3"', 'Webdings', '"Zapf Dingbats"'];
+    const DING_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    function dingPick() { return { ch: DING_CHARS.charAt(Math.floor(Math.random() * DING_CHARS.length)), f: DING[Math.floor(Math.random() * DING.length)] }; }
     const SHAPES = ['star', 'sparkle', 'arrow', 'flower', 'circle', 'ring', 'diamond', 'square', 'triangle', 'cross', 'burst'];
 
     // ---------- Setup ----------
@@ -286,7 +289,7 @@
         if (!str) { str = words[wi++]; }
         ctx.font = font;
         const toks = str.split('').map(function (ch) {
-          return { ch: ch, w: ctx.measureText(ch).width, sym: (ch !== ' ' && symP && Math.random() < symP) ? pick(SHAPES) : null };
+          return { ch: ch, w: ctx.measureText(ch).width, sym: (ch !== ' ' && symP && Math.random() < symP) ? dingPick() : null };
         });
         it.lines.push({ font: font, toks: toks });
       }
@@ -296,7 +299,7 @@
 
     function makeLetter(cx, cellW, rowH, fonts, ch) {
       ch = ch || 'ABCDEFGHJKMNPQRSTUWXYZ&@'.charAt(Math.floor(Math.random() * 24));
-      const family = pick(fonts), bold = Math.random() < 0.6 ? 'bold ' : '';
+      const family = pick(fonts), bold = (fonts !== DING && Math.random() < 0.6) ? 'bold ' : '';
       let fs = rowH / 0.72;
       ctx.font = bold + Math.round(fs) + 'px ' + family;
       let m = ctx.measureText(ch);
@@ -306,7 +309,7 @@
       const inkH = A + D;
       return {
         kind: 'letter', ch: ch, fs: fs, font: ctx.font, x: cx, w: inkW, h: inkH, hw: inkW * 0.44, hh: inkH * 0.44,
-        ox: -((R - L) / 2), oy: -((D - A) / 2), sym: null, m: 0, morphAt: null, label: 'the letter "' + ch + '" in ' + fontName(family)
+        ox: -((R - L) / 2), oy: -((D - A) / 2), sym: null, m: 0, morphAt: null, label: fonts === DING ? 'a ' + fontName(family) + ' symbol' : 'the letter "' + ch + '" in ' + fontName(family)
       };
     }
 
@@ -333,7 +336,7 @@
       const n = Math.max(1, Math.round(width / cell0)), cell = width / n;
       for (let i = 0; i < n; i++) {
         const cx = x0 + cell * (i + 0.5);
-        if (mode === 'sym') out.push(makeSymbol(cx, cell, rowH));
+        if (mode === 'sym') out.push(makeLetter(cx, cell, rowH, DING, dingPick().ch));
         else {
           const it = makeLetter(cx, cell, rowH, stage === 2 ? BIG_FONTS_2 : fonts);
           if (stage >= 4) it.morphAt = rand(0.15, 0.7) * ((VH - 200) / vy);   // turns into a symbol on the way down
@@ -367,7 +370,7 @@
       fillRegion(PL, g - gapW / 2, rowH, vy, mode, parts);
       fillRegion(g + gapW / 2, PL + PW, rowH, vy, stage >= 3 ? pickMode() : mode, parts);
       parts.forEach(function (it) {
-        obstacles.push({ it: it, x: it.x, y: -rowH / 2 - 30, vy: vy, ang: it.ang || 0, spin: it.kind === 'sym' && stage >= 4 ? rand(-1.2, 1.2) : 0, age: 0 });
+        obstacles.push({ it: it, x: it.x, y: -rowH / 2 - 30, vy: vy, ang: it.ang || 0, spin: stage >= 5 && it.kind === 'letter' ? rand(-1.2, 1.2) : 0, age: 0 });
       });
       nextRowAt = clock + (rowH + space) / vy;
     }
@@ -459,7 +462,7 @@
         o.ang += o.spin * dt;
         if (state === 'playing' && invuln <= 0 && shipHit(o)) hitShip(o);
         if (o.it.kind === 'letter' && o.it.morphAt !== null && !o.it.sym && o.age >= o.it.morphAt) {
-          o.it.sym = pick(SHAPES); o.it.m = 0.001; morphing.push(o.it);
+          o.it.sym = dingPick(); o.it.m = 0.001; morphing.push(o.it);
         }
       });
       obstacles = obstacles.filter(function (o) { return o.y < VH + 300; });
@@ -532,7 +535,7 @@
           if (t.ch !== ' ') {
             const c = it.chaos;
             if (t.sym) {
-              ctx.save(); ctx.translate(cur + tw / 2, baseY - it.fs * 0.3); drawShape(t.sym, it.fs * 0.4); ctx.restore();
+              ctx.save(); ctx.font = Math.round(it.fs) + 'px ' + t.sym.f; ctx.textAlign = 'center'; ctx.fillText(t.sym.ch, cur + tw / 2, baseY); ctx.restore();
             } else if (c > 0.02) {
               const k = li * 31 + i;
               ctx.save();
@@ -558,10 +561,11 @@
       else if (it.kind === 'sym') drawShape(it.shape, it.r);
       else {
         ctx.font = it.font; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#000';
-        if (it.sym && it.m >= 1) drawShape(it.sym, Math.min(it.w, it.h) * 0.55);
+        const dsz = Math.round(Math.min(it.w, it.h) * 1.3);
+        if (it.sym && it.m >= 1) { ctx.font = dsz + 'px ' + it.sym.f; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.sym.ch, 0, 0); }
         else if (it.sym && it.m > 0) {
           ctx.save(); ctx.globalAlpha = 1 - it.m; ctx.rotate(it.m * 0.8); ctx.scale(1 - it.m * 0.4, 1 + it.m * 0.3); ctx.fillText(it.ch, it.ox, it.oy); ctx.restore();
-          ctx.save(); ctx.globalAlpha = it.m; ctx.scale(0.5 + it.m * 0.5, 0.5 + it.m * 0.5); drawShape(it.sym, Math.min(it.w, it.h) * 0.55); ctx.restore();
+          ctx.save(); ctx.globalAlpha = it.m; ctx.scale(0.5 + it.m * 0.5, 0.5 + it.m * 0.5); ctx.font = dsz + 'px ' + it.sym.f; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.sym.ch, 0, 0); ctx.restore();
         } else ctx.fillText(it.ch, it.ox, it.oy);
       }
       ctx.restore();

@@ -267,8 +267,8 @@
     }
 
     // A justified paragraph that fills exactly w x h (so what you see is what you hit)
-    function makeParagraph(cx, w, rowH, fonts, chaos, symP) {
-      const lines = rowH > 190 ? 5 : (rowH > 140 ? 4 : 3);
+    function makeParagraph(cx, w, rowH, fonts, chaos, symP, nLines) {
+      const lines = nLines || (rowH > 190 ? 5 : (rowH > 140 ? 4 : 3));
       const lh = rowH / lines, fs = lh * 0.86;
       const baseFont = pick(fonts), bold = Math.random() < 0.35 ? 'bold ' : '';
       ctx.font = bold + Math.round(fs) + 'px ' + baseFont;
@@ -355,6 +355,48 @@
       return r < 0.08 ? 'letter' : 'sym';
     }
 
+    // ---- Late game: the lines fall apart and type is scattered everywhere ----
+    // A safe lane keeps drifting left and right; everything else is thrown around it.
+    let scatterOn = false, corr = 0, corrTarget = 0, corrTimer = 0, scatterAcc = 0;
+    function makeScatterItem(vy) {
+      const r = Math.random(), chaos = smooth(0.3, 0.8, prog);
+      let it;
+      if (stage >= 5) {
+        if (r < 0.1) { const h = rand(90, 210); it = makeLetter(0, h * 1.1, h, FONTS_3); }
+        else { const sz = 34 + Math.pow(Math.random(), 2) * 190; it = makeLetter(0, sz, sz, DING, dingPick().ch); }
+      } else if (r < 0.36) {
+        const lines = Math.random() < 0.5 ? 1 : 2, fs = rand(30, 62);
+        it = makeParagraph(0, rand(170, 380), lines * fs * 1.16, FONTS_3, chaos, 0.2, lines);
+      } else if (r < 0.7) {
+        const h = rand(60, 200); it = makeLetter(0, h * 1.1, h, FONTS_3);
+        it.morphAt = rand(0.1, 0.6) * ((VH - 200) / vy);
+      } else { const sz = rand(50, 160); it = makeLetter(0, sz, sz, DING, dingPick().ch); }
+      return it;
+    }
+    function spawnScatter(dt) {
+      const vy = fallSpeed(), gapW = stage >= 5 ? 190 : 215;
+      const lo = PL + gapW / 2 + 16, hi = PL + PW - gapW / 2 - 16;
+      corrTimer -= dt;
+      if (corrTimer <= 0) { corrTarget = rand(lo, hi); corrTimer = rand(0.5, 1.1); }
+      const step = 0.5 * SHIP_SPEED * dt;
+      corr += clamp(corrTarget - corr, -step, step);
+      scatterAcc += dt * (stage >= 5 ? 24 + 8 * smooth(0.8, 1, prog) : 9);
+      let guard = 0;
+      while (scatterAcc >= 1 && guard++ < 8) {
+        scatterAcc -= 1;
+        const it = makeScatterItem(vy), rad = Math.sqrt(it.hw * it.hw + it.hh * it.hh);
+        let x = null;
+        for (let tries = 0; tries < 8 && x === null; tries++) {
+          const tx = rand(PL, PL + PW);
+          if (Math.abs(tx - corr) > gapW / 2 + rad) x = tx;
+        }
+        if (x === null) continue;
+        obstacles.push({ it: it, x: x, y: -rad - rand(0, 90), vy: vy,
+          ang: it.kind === 'letter' && it.font && DING.some(function (f) { return it.font.indexOf(f.replace(/"/g, '')) >= 0; }) ? rand(-3.1, 3.1) : rand(-0.5, 0.5),
+          spin: rand(-1.4, 1.4) * (stage >= 5 ? 1 : 0.5), age: 0 });
+      }
+    }
+
     function spawnRow() {
       const vy = fallSpeed();
       const gapW = GAP_W[stage - 1], space = ROW_SPACE[stage - 1];
@@ -370,7 +412,7 @@
       fillRegion(PL, g - gapW / 2, rowH, vy, mode, parts);
       fillRegion(g + gapW / 2, PL + PW, rowH, vy, stage >= 3 ? pickMode() : mode, parts);
       parts.forEach(function (it) {
-        obstacles.push({ it: it, x: it.x, y: -rowH / 2 - 30, vy: vy, ang: it.ang || 0, spin: stage >= 5 && it.kind === 'letter' ? rand(-1.2, 1.2) : 0, age: 0 });
+        obstacles.push({ it: it, x: it.x, y: -rowH / 2 - 30 + (stage >= 3 ? rand(-40, 40) : 0), vy: vy, ang: it.ang || 0, spin: stage >= 5 && it.kind === 'letter' ? rand(-1.2, 1.2) : 0, age: 0 });
       });
       nextRowAt = clock + (rowH + space) / vy;
     }
@@ -443,7 +485,10 @@
       if (state === 'playing') {
         prog = clamp(clock / LEVEL_TIME, 0, 1);
         stage = stageOf(prog);
-        if (clock >= nextRowAt) spawnRow();
+        if (stage >= 4) {
+          if (!scatterOn) { if (clock >= nextRowAt) { scatterOn = true; corr = corrTarget = lastGap; } }
+          else spawnScatter(dt);
+        } else if (clock >= nextRowAt) spawnRow();
         if (prog >= 1) { state = 'escaping'; escapeAge = 0; SFX.pick(); }
       }
       if (state === 'playing' || state === 'escaping') {

@@ -136,7 +136,7 @@
     <div class="box">
       <div class="main">
         <h2>Dodge the type</h2>
-        <p>Use WASD to fly</p>
+        <p>Use A and D to steer</p>
       </div>
       <p class="small">Press space to start</p>
     </div>
@@ -169,9 +169,9 @@
   <script src="sfx.js"></script>
   <script>
     // =====================================================================
-    //  THE FONT  -  "Typography Rocket" (a parody of experimental editorial design)
-    //  A vertical-scrolling arcade game: fly through a magazine page that slowly
-    //  falls apart, from clean type to a storm of dingbats.
+    //  THE FONT  -  "Typography Rocket"
+    //  A black-and-white arcade dodger. Walls of type rush down the page and you can only
+    //  steer left and right. The type starts as neat paragraphs and ends as abstract symbols.
     // =====================================================================
 
     // ---------- Settings you can change ----------
@@ -180,36 +180,29 @@
 
     const VH = 900;                      // the game world is always 900 units tall (it scales to your screen)
     const MAX_PLAY_WIDTH = 1700;         // on very wide screens the playfield stays this wide
-    const LEVEL_TIME = 72;               // seconds from the start to the end of the level
+    const LEVEL_TIME = 62;               // seconds from the start to the end of the level
     const LIVES = 3;                     // hits you can take
-    const INVULN = 1.5;                  // seconds you are safe (and blinking) after a hit
-    const SHIP_SPEED = 470;              // how fast the rocket flies (world units per second)
-    const SHIP_ACCEL = 11;               // how snappy the steering is (bigger = snappier)
-    const SPEED_START = 160, SPEED_END = 350;   // how fast the type falls at the start and at the end
-    const HUD_H = 52;                    // height of the arcade bar at the bottom
-    const STAGE_AT = [0, 0.2, 0.4, 0.6, 0.8];   // where stages 1-5 begin (0 = start, 1 = the end)
+    const INVULN = 1.4;                  // seconds you are safe (and blinking) after a hit
+    const SHIP_SPEED = 760;              // how fast the rocket slides left and right
+    const SHIP_ACCEL = 14;               // how snappy the steering is (bigger = snappier)
+    const SPEED_START = 430, SPEED_END = 900;   // how fast the type falls at the start and at the end
+    const GAP_W = [270, 235, 205, 180, 160];    // width of the safe opening in each stage's rows (stages 1-5)
+    const ROW_SPACE = [330, 290, 250, 215, 190]; // empty space between rows in each stage (smaller = harder)
+    const STAGE_AT = [0, 0.2, 0.4, 0.6, 0.8];    // where stages 1-5 begin (0 = start, 1 = the end)
 
     const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif';
-    const PIXEL = 'VT323, "Courier New", monospace';
-    const CLEAN_FONTS = [SANS, 'Arial, Helvetica, sans-serif'];
-    const WILD_FONTS = [
-      SANS, '"Arial Black", Arial, sans-serif', 'Impact, "Arial Black", sans-serif',
-      'Georgia, serif', '"Didot", "Bodoni MT", "Times New Roman", serif', '"Courier New", monospace',
-      '"Brush Script MT", "Snell Roundhand", cursive', 'Papyrus, fantasy', '"Comic Sans MS", "Comic Sans", cursive',
-      'Futura, "Century Gothic", sans-serif', 'Verdana, sans-serif', '"Trebuchet MS", sans-serif'
+    const FONTS_1 = ['"Helvetica Neue", Helvetica, Arial, sans-serif', 'Georgia, serif', '"Times New Roman", Times, serif', '"Courier New", monospace', 'Garamond, Georgia, serif', 'Palatino, "Palatino Linotype", serif', 'Verdana, sans-serif', '"Trebuchet MS", sans-serif'];
+    const FONTS_2 = FONTS_1.concat(['Impact, "Arial Black", sans-serif', '"Arial Black", Arial, sans-serif', 'Didot, "Bodoni MT", serif', 'Futura, "Century Gothic", sans-serif', 'Rockwell, serif', 'Copperplate, "Copperplate Gothic Light", serif']);
+    const FONTS_3 = ['"Brush Script MT", "Snell Roundhand", cursive', 'Papyrus, fantasy', '"Comic Sans MS", "Comic Sans", cursive', 'Impact, "Arial Black", sans-serif', 'Chalkduster, "Marker Felt", cursive', 'Copperplate, serif', 'Zapfino, "Apple Chancery", cursive', 'Luminari, fantasy', '"Courier New", monospace', '"Arial Black", Arial, sans-serif'];
+    const BIG_FONTS_2 = ['Impact, "Arial Black", sans-serif', '"Arial Black", Arial, sans-serif', 'Didot, "Bodoni MT", serif', 'Futura, "Century Gothic", sans-serif', 'Georgia, serif'];
+    const TEXT = [
+      'Design should challenge the way we see and understand information.', 'Form over function.', 'Break the rules.',
+      'The message is in the form.', 'Legibility is overrated.', "You just don't get it.", 'Communication is optional.',
+      'Typography is the voice of the page and the voice is shouting.', 'Every grid is only a suggestion and every margin is a dare.',
+      'Nobody reads the small print so we made it the whole design.', 'Stop trying to read everything.'
     ];
-    const STAGE_NAMES = ['THE INTERVIEW', 'BREAK THE GRID', 'FORM OVER FUNCTION', 'THE DINGBAT APOCALYPSE', 'TOTAL TYPOGRAPHIC COLLAPSE'];
-    const EASY_WORDS = ['DESIGN', 'TYPE', 'GRID', 'LAYOUT', 'ISSUE', 'PAGE', 'READ', 'FORM', 'WORD', 'COLUMN', 'MARGIN', 'INK', 'FONT', 'STYLE'];
-    const HEADLINE_BITS = ['AN INTER', 'VIEW', 'WITH', 'DAVID', 'CARSON', 'AN', 'INTER-', 'VIEW WITH', 'DAV', 'ID CAR', 'SON'];
-    const PHRASES = {
-      2: ['BREAK THE RULES.', 'FORM OVER FUNCTION.'],
-      3: ['LEGIBILITY IS OVERRATED.', 'THE MESSAGE IS IN THE FORM.'],
-      4: ["YOU JUST DON'T GET IT.", 'COMMUNICATION IS OPTIONAL.'],
-      5: ['LEGIBILITY IS OVERRATED.', 'COMMUNICATION IS OPTIONAL.', "YOU JUST DON'T GET IT.", 'BREAK THE RULES.']
-    };
     const LOSE_TITLES = ['Rejected by the editor.', 'Too experimental?', 'Could not read the room.', 'Lost in translation.', 'Communication is optional.'];
     const SHAPES = ['star', 'sparkle', 'arrow', 'flower', 'circle', 'ring', 'diamond', 'square', 'triangle', 'cross', 'burst'];
-    const BG_COLORS = ['#e93524', '#7bfb50', '#0615f4', '#ffe600', '#ff2bd6', '#00d9ff'];
 
     // ---------- Setup ----------
     const canvas = document.getElementById('game');
@@ -223,14 +216,13 @@
     let state = 'intro';             // 'intro' -> 'playing' -> 'escaping' -> 'won'   or   'playing' -> 'dying' -> 'lost'
     let clock = 0, prog = 0, stage = 1;
     let endTime = 0, dyingAge = 0, escapeAge = 0;
-    let shake = 0, flash = 0, banner = 0;
+    let shake = 0, flash = 0;
     let lives = LIVES, invuln = 0;
-    let obstacles = [], queue = [], sparks = [], morphing = [];
-    let nextSpawn = 1.6, nextPhraseAt = 9, phrase = null, lastPattern = '', headlineCount = 0;
-    let lastHit = null;
-    let loseStage = 1;
+    let obstacles = [], sparks = [], morphing = [];
+    let nextRowAt = 1.4, lastGap = 0, textPos = 0;
+    let lastHit = null, loseStage = 1;
     const keys = {};
-    const ship = { x: 0, y: 0, vx: 0, vy: 0, tilt: 0 };
+    const ship = { x: 0, y: 0, vx: 0, tilt: 0 };
     const SHIP_CIRCLES = [{ dx: 0, dy: -14, r: 6 }, { dx: 0, dy: 3, r: 9 }, { dx: 0, dy: 15, r: 8 }];   // forgiving hitbox (smaller than the drawing)
 
     function rand(a, b) { return a + Math.random() * (b - a); }
@@ -238,8 +230,9 @@
     function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
     function smooth(a, b, v) { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
     function stageOf(p) { let s = 1; for (let i = 0; i < STAGE_AT.length; i++) if (p >= STAGE_AT[i]) s = i + 1; return s; }
-    function hash(i, k, seed) { const v = Math.sin(i * 127.1 + k * 311.7 + (seed || 0) * 74.7) * 43758.5453; return v - Math.floor(v); }
-    function symShare() { return smooth(0.55, 0.88, prog); }   // how much of the falling type has become symbols
+    function hash(i, k) { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }
+    function fallSpeed() { return SPEED_START + (SPEED_END - SPEED_START) * prog; }
+    function fontName(stack) { const m = /^\s*"?([^",]+)"?/.exec(stack); return m ? m[1] : 'a font'; }
 
     function resize() {
       W = window.innerWidth;
@@ -254,173 +247,129 @@
       CX = WW / 2;
     }
 
-    // ---------- Making type (letters, words and symbols) ----------
-    function clampX(x, half) { return clamp(x, PL + half + 10, PL + PW - half - 10); }
-
-    function makeText(str, fs, x, o) {
-      o = o || {};
-      const sx = o.sx || 1, sy = o.sy || 1;
-      const fam = o.font || pick(o.fonts || CLEAN_FONTS);
-      const style = (o.italic ? 'italic ' : '') + (o.bold === false ? '' : 'bold ');
-      const maxW = PW * (o.maxW || 0.42);
-      const guess = fs * 0.62 * str.length * sx;
-      if (guess > maxW) fs = fs * maxW / guess;
-      const font = style + Math.round(fs) + 'px ' + fam;
-      ctx.font = font;
-      const m = ctx.measureText(str);
-      const L = m.actualBoundingBoxLeft, R = m.actualBoundingBoxRight, A = m.actualBoundingBoxAscent, D = m.actualBoundingBoxDescent;
-      const inkW = Math.max(fs * 0.25, L + R) * sx, inkH = Math.max(fs * 0.25, A + D) * sy;
-      const it = { isSymbol: false, str: str, fs: fs, font: font, sx: sx, sy: sy, label: str };
-      it.hw = inkW * 0.42; it.hh = inkH * 0.42;               // hit box: a bit smaller than the ink
-      it.x = clampX(x, inkW / 2);
-      it.ox = -((R - L) / 2); it.oy = -((D - A) / 2);
-      it.color = '#000';
-      it.tokens = str.split('').map(function (ch) {
-        const sym = (o.symP && ch !== ' ' && Math.random() < o.symP) ? pick(SHAPES) : null;
-        return { ch: ch, w: ctx.measureText(ch).width, sym: sym, m: sym ? 1 : 0, morphAt: null };
-      });
-      if (o.liveMorph) it.tokens.forEach(function (t) { if (!t.sym && t.ch !== ' ' && Math.random() < o.liveMorph) t.morphAt = rand(0.3, 1.8); });
-      return it;
-    }
-
-    // how big each symbol's hit area is (fractions of its radius)
+    // ---------- Making type ----------
+    // Hit boxes: paragraphs and letters are boxes, symbols are circles or boxes (all a little smaller than the drawing)
     const SHAPE_HIT = {
       star: { c: 0.62 }, sparkle: { c: 0.5 }, burst: { c: 0.8 }, flower: { c: 0.8 }, circle: { c: 0.86 }, ring: { c: 0.76 },
       diamond: { c: 0.6 }, triangle: { c: 0.66 }, cross: { c: 0.58 }, square: { b: [0.74, 0.74] }, arrow: { b: [0.88, 0.46] }
     };
 
-    function makeSymbol(size, x, shape) {
-      shape = shape || pick(SHAPES);
-      const r = size / 2, h = SHAPE_HIT[shape];
-      const it = { isSymbol: true, shape: shape, r: r, fs: size, sx: 1, sy: 1, label: 'a dingbat', color: '#000' };
-      if (h.c) it.circle = r * h.c; else { it.hw = r * h.b[0]; it.hh = r * h.b[1]; }
-      it.x = clampX(x, r);
-      return it;
-    }
-
-    // Item to obstacle (adds the motion)
-    function launch(it, o) {
-      o = o || {};
-      const half = it.isSymbol ? it.r : Math.max(it.hw, it.hh);
-      queue.push({
-        t: clock + (o.delay || 0),
-        o: {
-          it: it, x0: it.x, x: it.x, y: -(half + 40), vy: o.vy || (SPEED_START + (SPEED_END - SPEED_START) * prog) * rand(0.9, 1.1),
-          vx: o.vx || 0, acc: o.acc || 0, ang: o.ang !== undefined ? o.ang : 0, spin: o.spin || 0,
-          waveA: o.waveA || 0, waveW: o.waveW || 0, wavePh: rand(0, 6.28), age: 0, big: !!o.big
-        }
-      });
-    }
-
-    function lanePositions(n, margin) {   // n x-positions spread across the playfield with some random jitter
-      const out = [], span = PW - margin * 2, step = span / n;
-      for (let i = 0; i < n; i++) out.push(PL + margin + step * (i + 0.5) + rand(-step * 0.3, step * 0.3));
-      return out.sort(function () { return Math.random() - 0.5; });
-    }
-
-    // ---------- Patterns ----------
-    function mix() {      // what kinds of type fall right now
-      const sym = symShare(), alpha = 1 - sym;
-      const word = (stage === 1 ? 0.4 : (stage === 2 ? 0.4 : 0.5)) * alpha;
-      return { sym: sym, word: word, letter: alpha - word };
-    }
-
-    function oneThing(x, sizeMul, delay, extra) {
-      const m = mix(), r = Math.random(), wild = stage >= 3;
-      const fonts = wild ? WILD_FONTS : CLEAN_FONTS;
-      const chaos = smooth(0.2, 0.7, prog);
-      let it;
-      if (r < m.sym) it = makeSymbol(rand(70, 150) * sizeMul, x);
-      else if (r < m.sym + m.word) {
-        const pool = stage >= 3 ? ['LEGIBILITY', 'FORM', 'MESSAGE', 'RULES', 'GET IT', 'OPTIONAL', 'READ', 'WORD'] : EASY_WORDS;
-        it = makeText(pick(pool), rand(66, 96) * sizeMul, x, { fonts: fonts, sx: stage >= 3 ? rand(0.8, 1.6) : 1, sy: stage >= 3 ? rand(0.8, 1.25) : 1, symP: stage >= 4 ? symShare() * 0.8 : 0, liveMorph: stage >= 4 ? 0.5 : 0 });
-      } else {
-        const ch = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.charAt(Math.floor(Math.random() * 26));
-        it = makeText(ch, rand(80, 150) * sizeMul, x, { fonts: fonts, sx: stage >= 3 && Math.random() < 0.4 ? rand(1.4, 2) : 1, liveMorph: stage >= 4 ? 0.8 : 0 });
+    function nextWords(n) {                      // a stream of words from the satirical text
+      const out = [];
+      while (out.length < n) {
+        const sentence = TEXT[textPos++ % TEXT.length];
+        sentence.split(' ').forEach(function (w) { out.push(w); });
       }
-      const o = Object.assign({
-        delay: delay || 0,
-        ang: stage >= 2 ? rand(-1.2, 1.2) * chaos : 0,
-        spin: stage >= 2 ? rand(-1, 1) * (0.5 + chaos * 3) : 0,
-        waveA: stage >= 2 && Math.random() < 0.5 ? rand(20, 40 + chaos * 150) : 0, waveW: rand(1.2, 3),
-        vx: stage >= 3 && Math.random() < 0.3 ? rand(-110, 110) : 0,
-        acc: stage >= 4 && Math.random() < 0.3 ? rand(60, 180) : 0
-      }, extra || {});
-      launch(it, o);
-      return it;
+      return out;
     }
 
-    const PATTERNS = {
-      scatter: function () {                       // a few separate pieces
-        const n = stage === 1 ? 2 : (stage <= 3 ? 3 : 4);
-        lanePositions(n, 90).forEach(function (x, i) { oneThing(x, 1, i * 0.35); });
-        return n * 0.35;
-      },
-      curtain: function () {                       // a row of type with a gap to fly through
-        const n = Math.round(PW / 150), gapAt = Math.floor(rand(1, n - 1)), gapW = stage >= 4 ? 2 : 2;
-        const vy = (SPEED_START + (SPEED_END - SPEED_START) * prog) * 0.9;
-        for (let i = 0; i < n; i++) {
-          if (i >= gapAt && i < gapAt + gapW) continue;
-          const x = PL + PW * (i + 0.5) / n;
-          oneThing(x, 0.8, 0, { vy: vy, waveA: 0, vx: 0, acc: 0, spin: stage >= 3 ? rand(-1.5, 1.5) : 0, ang: 0 });
+    // A justified paragraph that fills exactly w x h (so what you see is what you hit)
+    function makeParagraph(cx, w, rowH, fonts, chaos, symP) {
+      const lines = rowH > 190 ? 5 : (rowH > 140 ? 4 : 3);
+      const lh = rowH / lines, fs = lh * 0.86;
+      const baseFont = pick(fonts), bold = Math.random() < 0.35 ? 'bold ' : '';
+      ctx.font = bold + Math.round(fs) + 'px ' + baseFont;
+      const spaceW = ctx.measureText(' ').width;
+      const words = nextWords(80);
+      const it = { kind: 'para', fs: fs, lh: lh, w: w, h: rowH, hw: w * 0.485, hh: rowH * 0.47, lines: [], chaos: chaos, label: 'a paragraph in ' + fontName(baseFont) };
+      let wi = 0;
+      for (let li = 0; li < lines; li++) {
+        const font = (stage >= 2 && li > 0 && Math.random() < 0.6) ? bold + Math.round(fs) + 'px ' + pick(fonts) : bold + Math.round(fs) + 'px ' + baseFont;
+        ctx.font = bold + Math.round(fs) + 'px ' + baseFont;      // wrap using the block's main font
+        let str = '', cnt = 0;
+        while (wi < words.length) {
+          const test = str ? str + ' ' + words[wi] : words[wi];
+          if (ctx.measureText(test).width > w && str) break;
+          str = test; wi++; cnt++;
+          if (ctx.measureText(str).width > w * 0.9 && cnt > 1) break;
         }
-        return 0.4;
-      },
-      fragments: function () {                     // pieces of the headline come loose
-        const bits = [pick(HEADLINE_BITS), pick(HEADLINE_BITS)], xs = lanePositions(2, 200);
-        bits.forEach(function (b, i) {
-          const it = makeText(b, rand(74, 96), xs[i], { fonts: CLEAN_FONTS, maxW: 0.4 });
-          launch(it, { delay: i * 0.5, ang: rand(-0.7, 0.7), spin: rand(-0.6, 0.6), waveA: rand(0, 40), waveW: 2 });
+        if (!str) { str = words[wi++]; }
+        ctx.font = font;
+        const toks = str.split('').map(function (ch) {
+          return { ch: ch, w: ctx.measureText(ch).width, sym: (ch !== ' ' && symP && Math.random() < symP) ? pick(SHAPES) : null };
         });
-        return 0.5;
-      },
-      big: function () {                           // one oversized letter or symbol, slowly
-        const x = rand(PL + 260, PL + PW - 260), vy = (SPEED_START + (SPEED_END - SPEED_START) * prog) * 0.62;
-        const it = Math.random() < symShare()
-          ? makeSymbol(rand(250, 330), x)
-          : makeText('ABCDEFGHJKMNRSTW'.charAt(Math.floor(Math.random() * 16)), rand(260, 340), x, { fonts: stage >= 3 ? WILD_FONTS : CLEAN_FONTS, liveMorph: stage >= 4 ? 0.9 : 0 });
-        launch(it, { vy: vy, ang: stage >= 3 ? rand(-0.5, 0.5) : 0, spin: stage >= 3 ? rand(-0.5, 0.5) : 0, big: true });
-        return 0.2;
-      },
-      zigzag: function () {                        // a snake of symbols
-        const n = 6, x0 = rand(PL + 250, PL + PW - 250), A = 160;
-        for (let i = 0; i < n; i++) {
-          const it = makeSymbol(rand(60, 90), x0);
-          launch(it, { delay: i * 0.28, waveA: A, waveW: 2.4, spin: rand(-2, 2) });
-        }
-        return n * 0.28;
-      },
-      diagonal: function () {                      // a stream sliding across the screen
-        const dir = Math.random() < 0.5 ? 1 : -1, n = 6, x0 = dir > 0 ? PL + 80 : PL + PW - 80;
-        for (let i = 0; i < n; i++) {
-          const it = Math.random() < symShare() ? makeSymbol(rand(60, 100), x0) : makeText('ABCDEFGHKMNOPRSTUW'.charAt(Math.floor(Math.random() * 18)), rand(80, 120), x0, { fonts: WILD_FONTS });
-          launch(it, { delay: i * 0.3, vx: dir * 130, spin: rand(-2, 2) });
-        }
-        return n * 0.3;
+        it.lines.push({ font: font, toks: toks });
       }
-    };
-
-    function choosePattern() {
-      let table;
-      if (stage === 1) table = { scatter: 5, big: 1 };
-      else if (stage === 2) table = { scatter: 4, fragments: 3, big: 2, curtain: 1 };
-      else if (stage === 3) table = { scatter: 3, curtain: 3, fragments: 1, big: 2, diagonal: 2 };
-      else if (stage === 4) table = { scatter: 3, curtain: 2, zigzag: 3, big: 2, diagonal: 2 };
-      else table = { scatter: 3, curtain: 3, zigzag: 3, big: 3, diagonal: 3 };
-      const names = Object.keys(table).filter(function (n) { return n !== lastPattern || Object.keys(table).length < 2; });
-      let total = 0; names.forEach(function (n) { total += table[n]; });
-      let r = Math.random() * total, name = names[0];
-      for (let i = 0; i < names.length; i++) { r -= table[names[i]]; if (r <= 0) { name = names[i]; break; } }
-      lastPattern = name;
-      return name;
+      it.x = cx;
+      return it;
     }
 
-    const GAPS = { 1: 1.0, 2: 0.85, 3: 0.72, 4: 0.62, 5: 0.52 };
+    function makeLetter(cx, cellW, rowH, fonts, ch) {
+      ch = ch || 'ABCDEFGHJKMNPQRSTUWXYZ&@'.charAt(Math.floor(Math.random() * 24));
+      const family = pick(fonts), bold = Math.random() < 0.6 ? 'bold ' : '';
+      let fs = rowH / 0.72;
+      ctx.font = bold + Math.round(fs) + 'px ' + family;
+      let m = ctx.measureText(ch);
+      let inkW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+      if (inkW > cellW * 0.96) { fs *= cellW * 0.96 / inkW; ctx.font = bold + Math.round(fs) + 'px ' + family; m = ctx.measureText(ch); inkW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight; }
+      const L = m.actualBoundingBoxLeft, R = m.actualBoundingBoxRight, A = m.actualBoundingBoxAscent, D = m.actualBoundingBoxDescent;
+      const inkH = A + D;
+      return {
+        kind: 'letter', ch: ch, fs: fs, font: ctx.font, x: cx, w: inkW, h: inkH, hw: inkW * 0.44, hh: inkH * 0.44,
+        ox: -((R - L) / 2), oy: -((D - A) / 2), sym: null, m: 0, morphAt: null, label: 'the letter "' + ch + '" in ' + fontName(family)
+      };
+    }
 
-    function spawnLogic() {
-      if (clock < nextSpawn) return;
-      const dur = PATTERNS[choosePattern()]();
-      nextSpawn = clock + dur + GAPS[stage] + rand(0, 0.25);
+    function makeSymbol(cx, cellW, rowH, shape) {
+      shape = shape || pick(SHAPES);
+      const r = Math.min(cellW, rowH) / 2 * 0.98, h = SHAPE_HIT[shape];
+      const it = { kind: 'sym', shape: shape, r: r, x: cx, w: r * 2, h: r * 2, label: 'a dingbat' };
+      if (h.c) it.circle = r * h.c; else { it.hw = r * h.b[0]; it.hh = r * h.b[1]; }
+      return it;
+    }
+
+    // Fill one side of a row (from x0 to x1) with type
+    function fillRegion(x0, x1, rowH, vy, mode, out) {
+      const width = x1 - x0;
+      if (width < 60) return;
+      const chaos = smooth(0.3, 0.8, prog);
+      let fonts = stage === 1 ? FONTS_1 : (stage === 2 ? FONTS_2 : FONTS_3);
+      if (mode === 'para' && width < 230) mode = stage >= 5 ? 'sym' : 'letter';
+      const cell0 = rowH * 0.78;
+      if (mode === 'para') {
+        out.push(makeParagraph((x0 + x1) / 2, width, rowH, fonts, stage >= 3 ? chaos : 0, stage >= 4 ? clamp((prog - 0.55) / 0.35, 0, 0.8) : 0));
+        return;
+      }
+      const n = Math.max(1, Math.round(width / cell0)), cell = width / n;
+      for (let i = 0; i < n; i++) {
+        const cx = x0 + cell * (i + 0.5);
+        if (mode === 'sym') out.push(makeSymbol(cx, cell, rowH));
+        else {
+          const it = makeLetter(cx, cell, rowH, stage === 2 ? BIG_FONTS_2 : fonts);
+          if (stage >= 4) it.morphAt = rand(0.15, 0.7) * ((VH - 200) / vy);   // turns into a symbol on the way down
+          if (stage >= 3) it.ang = rand(-0.35, 0.35);
+          out.push(it);
+        }
+      }
+    }
+
+    function pickMode(left) {
+      const r = Math.random();
+      if (stage === 1) return 'para';
+      if (stage === 2) return r < 0.6 ? 'para' : 'letter';
+      if (stage === 3) return r < 0.25 ? 'para' : 'letter';
+      if (stage === 4) return r < 0.2 ? 'para' : (r < 0.55 ? 'letter' : 'sym');
+      return r < 0.08 ? 'letter' : 'sym';
+    }
+
+    function spawnRow() {
+      const vy = fallSpeed();
+      const gapW = GAP_W[stage - 1], space = ROW_SPACE[stage - 1];
+      const rowH = [rand(130, 190), rand(130, 190), rand(120, 180), rand(120, 170), rand(110, 160)][stage - 1];
+      // the opening must be reachable from the last one in the time between the rows
+      const maxShift = 0.62 * SHIP_SPEED * (space / vy) + gapW * 0.3;
+      const lo = PL + gapW / 2 + 14, hi = PL + PW - gapW / 2 - 14;
+      let g = clamp(lastGap + rand(-maxShift, maxShift), lo, hi);
+      if (Math.abs(g - lastGap) < 40 && Math.random() < 0.7) g = clamp(lastGap + (Math.random() < 0.5 ? -1 : 1) * maxShift * rand(0.5, 1), lo, hi);
+      lastGap = g;
+      const parts = [];
+      const mode = pickMode();
+      fillRegion(PL, g - gapW / 2, rowH, vy, mode, parts);
+      fillRegion(g + gapW / 2, PL + PW, rowH, vy, stage >= 3 ? pickMode() : mode, parts);
+      parts.forEach(function (it) {
+        obstacles.push({ it: it, x: it.x, y: -rowH / 2 - 30, vy: vy, ang: it.ang || 0, spin: it.kind === 'sym' && stage >= 4 ? rand(-1.2, 1.2) : 0, age: 0 });
+      });
+      nextRowAt = clock + (rowH + space) / vy;
     }
 
     // ---------- Game rules ----------
@@ -428,13 +377,12 @@
       SFX.start();
       state = 'playing';
       introEl.classList.add('hidden');
-      banner = 2.4;
     }
 
-    function sparksAt(x, y, n, speed, color) {
+    function sparksAt(x, y, n, speed) {
       for (let i = 0; i < n; i++) {
         const a = rand(0, Math.PI * 2), sp = speed * rand(0.3, 1);
-        sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: rand(0.4, 0.9), size: rand(3, 8), color: color });
+        sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: rand(0.4, 0.9), size: rand(3, 8) });
       }
     }
 
@@ -442,10 +390,10 @@
       lives--;
       lastHit = o.it;
       shake = 12; flash = 1; invuln = INVULN;
-      sparksAt(ship.x, ship.y, 26, 380, '#e93524');
+      sparksAt(ship.x, ship.y, 26, 380);
       if (lives <= 0) {
         state = 'dying'; dyingAge = 0; endTime = performance.now(); loseStage = stage;
-        sparksAt(ship.x, ship.y, 50, 520, '#000');
+        sparksAt(ship.x, ship.y, 50, 520);
         SFX.crush();
       } else {
         SFX.hit();
@@ -456,10 +404,8 @@
       state = 'lost';
       SFX.defeat();
       endTime = performance.now();
-      let cap = 'Out of lives.';
-      if (lastHit) cap = lastHit.isSymbol ? 'Taken out by a dingbat.' : (lastHit.str.length === 1 ? 'Taken out by the letter "' + lastHit.str + '".' : 'Taken out by the word "' + lastHit.str + '".');
       document.getElementById('loseTitle').textContent = LOSE_TITLES[loseStage - 1];
-      document.getElementById('loseCaption').textContent = cap;
+      document.getElementById('loseCaption').textContent = lastHit ? 'Taken out by ' + lastHit.label + '.' : 'Out of lives.';
       loseEl.classList.remove('hidden');
     }
 
@@ -470,7 +416,7 @@
       winEl.classList.remove('hidden');
     }
 
-    // circle (the rocket) against an obstacle (a rotated box, or a circle for round symbols)
+    // circle (a piece of the rocket) against an obstacle (a rotated box, or a circle for round symbols)
     function touches(o, cx, cy, cr) {
       const it = o.it, dx = cx - o.x, dy = cy - o.y;
       if (it.circle) { const rr = it.circle + cr; return dx * dx + dy * dy < rr * rr; }
@@ -479,8 +425,8 @@
       const qx = clamp(lx, -it.hw, it.hw), qy = clamp(ly, -it.hh, it.hh);
       return (lx - qx) * (lx - qx) + (ly - qy) * (ly - qy) < cr * cr;
     }
-
     function shipHit(o) {
+      if (Math.abs(o.y - ship.y) > 260) return false;
       for (let i = 0; i < SHIP_CIRCLES.length; i++) {
         const c = SHIP_CIRCLES[i];
         if (touches(o, ship.x + c.dx, ship.y + c.dy, c.r)) return true;
@@ -493,64 +439,40 @@
       clock += dt;
       if (state === 'playing') {
         prog = clamp(clock / LEVEL_TIME, 0, 1);
-        const s = stageOf(prog);
-        if (s !== stage) { stage = s; banner = 2.6; SFX.lock(); }
-        spawnLogic();
-        if (clock >= nextPhraseAt && stage >= 2) {
-          phrase = { text: pick(PHRASES[stage]), age: 0, life: 2.2 };
-          nextPhraseAt = clock + rand(6, 8.5);
-        }
-        if (prog >= 1) { state = 'escaping'; escapeAge = 0; queue.length = 0; SFX.pick(); }
+        stage = stageOf(prog);
+        if (clock >= nextRowAt) spawnRow();
+        if (prog >= 1) { state = 'escaping'; escapeAge = 0; SFX.pick(); }
       }
-
-      // steering
       if (state === 'playing' || state === 'escaping') {
         let dx = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0);
-        let dy = ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - ((keys.KeyW || keys.ArrowUp) ? 1 : 0);
-        if (state === 'escaping') { dx = 0; dy = -3; escapeAge += dt; }
-        if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
-        const k = Math.min(1, dt * SHIP_ACCEL);
-        ship.vx += (dx * SHIP_SPEED - ship.vx) * k;
-        ship.vy += (dy * SHIP_SPEED - ship.vy) * k;
-        ship.x += ship.vx * dt; ship.y += ship.vy * dt;
-        if (state === 'playing') {
-          ship.x = clamp(ship.x, PL + 24, PL + PW - 24);
-          ship.y = clamp(ship.y, 70, VH - HUD_H - 34);
-        }
-        ship.tilt += (ship.vx / SHIP_SPEED * 0.35 - ship.tilt) * Math.min(1, dt * 10);
-        if (state === 'escaping' && escapeAge > 1.7) winGame();
+        if (state === 'escaping') { dx = 0; escapeAge += dt; ship.y -= (200 + escapeAge * 1400) * dt; if (escapeAge > 1.6) winGame(); }
+        ship.vx += (dx * SHIP_SPEED - ship.vx) * Math.min(1, dt * SHIP_ACCEL);
+        ship.x += ship.vx * dt;
+        if (state === 'playing') ship.x = clamp(ship.x, PL + 24, PL + PW - 24);
+        ship.tilt += (ship.vx / SHIP_SPEED * 0.3 - ship.tilt) * Math.min(1, dt * 10);
       }
       invuln = Math.max(0, invuln - dt);
 
-      // obstacles
-      for (let i = queue.length - 1; i >= 0; i--) {
-        if (queue[i].t <= clock) { obstacles.push(queue[i].o); queue.splice(i, 1); }
-      }
       obstacles.forEach(function (o) {
         o.age += dt;
-        o.vy += o.acc * dt;
         o.y += o.vy * dt;
-        o.x = o.x0 + o.vx * o.age + (o.waveA ? Math.sin(o.age * o.waveW + o.wavePh) * o.waveA : 0);
         o.ang += o.spin * dt;
-        if (state === 'playing' && invuln <= 0 && o.y > -200 && shipHit(o)) hitShip(o);
-        // letters turning into symbols while they fall
-        if (!o.it.isSymbol) o.it.tokens.forEach(function (t) {
-          if (t.morphAt !== null && !t.sym && o.age >= t.morphAt) { t.sym = pick(SHAPES); t.m = 0.001; morphing.push(t); }
-        });
+        if (state === 'playing' && invuln <= 0 && shipHit(o)) hitShip(o);
+        if (o.it.kind === 'letter' && o.it.morphAt !== null && !o.it.sym && o.age >= o.it.morphAt) {
+          o.it.sym = pick(SHAPES); o.it.m = 0.001; morphing.push(o.it);
+        }
       });
-      obstacles = obstacles.filter(function (o) { return o.y < VH + 380 && o.x > PL - 600 && o.x < PL + PW + 600; });
-      morphing.forEach(function (t) { t.m = Math.min(1, t.m + dt / 0.6); });
+      obstacles = obstacles.filter(function (o) { return o.y < VH + 300; });
+      morphing.forEach(function (t) { t.m = Math.min(1, t.m + dt / 0.5); });
       morphing = morphing.filter(function (t) { return t.m < 1; });
 
       sparks.forEach(function (p) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 700 * dt; });
       sparks = sparks.filter(function (p) { return p.age < p.life; });
-      if (phrase) { phrase.age += dt; if (phrase.age > phrase.life) phrase = null; }
       shake = Math.max(0, shake - 40 * dt);
       flash = Math.max(0, flash - 3.2 * dt);
-      banner = Math.max(0, banner - dt);
     }
 
-    // ---------- Drawing: shapes and type ----------
+    // ---------- Drawing ----------
     function pathShape(shape, r) {
       ctx.beginPath();
       function spikes(n, ro, ri, rot) {
@@ -583,241 +505,104 @@
           ctx.lineTo(-r * 0.92, r * 0.22); ctx.closePath(); return 'fill';
       }
     }
-
-    function drawShape(shape, r, color, halo) {
+    function drawShape(shape, r) {
       const mode = pathShape(shape, r);
-      ctx.lineJoin = 'round';
-      if (halo) { ctx.strokeStyle = '#fff'; ctx.lineWidth = (mode === 'stroke' ? r * 0.3 : 0) + Math.max(6, r * 0.22); ctx.stroke(); }
-      if (mode === 'fill') { ctx.fillStyle = color; ctx.fill(); }
-      else { ctx.strokeStyle = color; ctx.lineWidth = r * 0.3; ctx.stroke(); }
+      ctx.fillStyle = '#000'; ctx.strokeStyle = '#000';
+      if (mode === 'fill') ctx.fill(); else { ctx.lineWidth = r * 0.3; ctx.stroke(); }
       if (shape === 'flower') { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, r * 0.17, 0, Math.PI * 2); ctx.fill(); }
     }
 
-    function drawItem(it, x, y, angle, alpha, halo) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      ctx.scale(it.sx, it.sy);
-      ctx.globalAlpha = alpha;
-      if (it.isSymbol) {
-        drawShape(it.shape, it.r, it.color, halo);
-      } else {
-        ctx.font = it.font;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.lineJoin = 'round';
-        let cur = it.ox;
-        for (let i = 0; i < it.tokens.length; i++) {
-          const t = it.tokens[i], rs = Math.max(it.fs * 0.36, 6);
-          if (t.sym && t.m >= 1) {
-            ctx.save(); ctx.translate(cur + t.w / 2, 0); drawShape(t.sym, rs, it.color, halo); ctx.restore();
-          } else if (t.sym && t.m > 0) {
-            ctx.save(); ctx.globalAlpha = alpha * (1 - t.m); ctx.translate(cur + t.w / 2, it.oy); ctx.rotate(t.m * 0.8); ctx.scale(1 - t.m * 0.4, 1 + t.m * 0.5);
-            if (halo) { ctx.strokeStyle = '#fff'; ctx.lineWidth = it.fs * 0.16; ctx.strokeText(t.ch, -t.w / 2, 0); }
-            ctx.fillStyle = it.color; ctx.fillText(t.ch, -t.w / 2, 0); ctx.restore();
-            ctx.save(); ctx.globalAlpha = alpha * t.m; ctx.translate(cur + t.w / 2, 0); ctx.rotate((1 - t.m) * -0.8);
-            ctx.scale(0.5 + t.m * 0.5, 0.5 + t.m * 0.5); drawShape(t.sym, rs, it.color, halo); ctx.restore();
-          } else {
-            if (halo) { ctx.strokeStyle = '#fff'; ctx.lineWidth = it.fs * 0.16; ctx.strokeText(t.ch, cur, it.oy); }
-            ctx.fillStyle = it.color;
-            ctx.fillText(t.ch, cur, it.oy);
+    function drawParagraph(it) {
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#000';
+      for (let li = 0; li < it.lines.length; li++) {
+        const ln = it.lines[li];
+        ctx.font = ln.font;
+        let natural = 0, spaces = 0;
+        ln.toks.forEach(function (t) { natural += t.w; if (t.ch === ' ') spaces++; });
+        let sx = 1, extra = 0;
+        const n = ln.toks.length;
+        if (natural > it.w) sx = it.w / natural;
+        else if (spaces > 0) extra = (it.w - natural) / spaces;
+        else if (n > 1) extra = (it.w - natural) / (n - 1);
+        let cur = -it.w / 2;
+        const baseY = -it.h / 2 + li * it.lh + it.lh * 0.78;
+        for (let i = 0; i < n; i++) {
+          const t = ln.toks[i], tw = t.w * sx;
+          if (t.ch !== ' ') {
+            const c = it.chaos;
+            if (t.sym) {
+              ctx.save(); ctx.translate(cur + tw / 2, baseY - it.fs * 0.3); drawShape(t.sym, it.fs * 0.4); ctx.restore();
+            } else if (c > 0.02) {
+              const k = li * 31 + i;
+              ctx.save();
+              ctx.translate(cur + tw / 2, baseY - it.fs * 0.28 + (hash(k, 2) - 0.5) * c * it.fs * 0.25);
+              ctx.rotate((hash(k, 1) - 0.5) * c * 0.5); ctx.scale(sx * (1 + (hash(k, 3) - 0.3) * c * 0.5), 1 + (hash(k, 4) - 0.5) * c * 0.4);
+              ctx.fillText(t.ch, -tw / 2 / sx, it.fs * 0.28);
+              ctx.restore();
+            } else if (sx !== 1) {
+              ctx.save(); ctx.translate(cur, baseY); ctx.scale(sx, 1); ctx.fillText(t.ch, 0, 0); ctx.restore();
+            } else ctx.fillText(t.ch, cur, baseY);
           }
-          cur += t.w;
+          cur += tw + (t.ch === ' ' ? extra : (spaces === 0 ? extra : 0));
         }
+      }
+    }
+
+    function drawObstacle(o) {
+      const it = o.it;
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      ctx.rotate(o.ang);
+      if (it.kind === 'para') drawParagraph(it);
+      else if (it.kind === 'sym') drawShape(it.shape, it.r);
+      else {
+        ctx.font = it.font; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#000';
+        if (it.sym && it.m >= 1) drawShape(it.sym, Math.min(it.w, it.h) * 0.55);
+        else if (it.sym && it.m > 0) {
+          ctx.save(); ctx.globalAlpha = 1 - it.m; ctx.rotate(it.m * 0.8); ctx.scale(1 - it.m * 0.4, 1 + it.m * 0.3); ctx.fillText(it.ch, it.ox, it.oy); ctx.restore();
+          ctx.save(); ctx.globalAlpha = it.m; ctx.scale(0.5 + it.m * 0.5, 0.5 + it.m * 0.5); drawShape(it.sym, Math.min(it.w, it.h) * 0.55); ctx.restore();
+        } else ctx.fillText(it.ch, it.ox, it.oy);
       }
       ctx.restore();
     }
 
-    // Text that gets more broken as the level goes on: each character gets its own tilt, offset and stretch,
-    // and later turns into a symbol.
-    function drawMagText(str, x, y, fs, o) {
-      ctx.save();
-      ctx.font = (o.style || '') + ' ' + (o.weight || 'bold') + ' ' + fs + 'px ' + (o.family || SANS);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
-      const sp = o.spacing || 0, widths = [];
-      let total = 0;
-      for (let i = 0; i < str.length; i++) { const w = ctx.measureText(str[i]).width; widths.push(w); total += w + sp; }
-      total -= sp;
-      let cur = o.align === 'right' ? x - total : (o.align === 'left' ? x : x - total / 2);
-      const chaos = o.chaos || 0, symP = o.symP || 0, tt = performance.now() / 1000;
-      const color = o.color || '#000';
-      for (let i = 0; i < str.length; i++) {
-        const ch = str[i], w = widths[i];
-        if (ch !== ' ') {
-          const ang = (hash(i, 1, o.seed) - 0.5) * chaos * 0.9 + Math.sin(tt * 2 + i) * chaos * 0.05;
-          const dy = (hash(i, 2, o.seed) - 0.5) * chaos * fs * 0.9 + Math.sin(tt * 3 + i * 1.7) * chaos * 2;
-          const sx = 1 + (hash(i, 3, o.seed) - 0.3) * chaos * 1.1, sy = 1 + (hash(i, 4, o.seed) - 0.5) * chaos * 0.8;
-          ctx.save();
-          ctx.translate(cur + w / 2, y + dy - fs * 0.3);
-          ctx.rotate(ang); ctx.scale(sx, sy);
-          if (symP > 0 && hash(i, 5, o.seed) < symP) {
-            drawShape(SHAPES[Math.floor(hash(i, 6, o.seed) * SHAPES.length)], fs * 0.42, color, o.halo);
-          } else {
-            if (o.halo) { ctx.strokeStyle = '#fff'; ctx.lineWidth = fs * 0.16; ctx.strokeText(ch, -w / 2, fs * 0.3); }
-            ctx.fillStyle = color;
-            ctx.fillText(ch, -w / 2, fs * 0.3);
-          }
-          ctx.restore();
-        }
-        cur += w + sp;
-      }
-      ctx.restore();
-    }
-
-    // ---------- Drawing: the page ----------
-    // A scrolling layer of colour blocks, circles, stripes and giant ghost letters that fades in from stage 3
-    const BG = [];
-    (function () {
-      for (let i = 0; i < 46; i++) {
-        BG.push({
-          kind: ['rect', 'circle', 'stripe', 'glyph', 'rect'][i % 5], x: hash(i, 1, 9) * 1.2 - 0.1, y: hash(i, 2, 9) * 1200,
-          w: 80 + hash(i, 3, 9) * 420, h: 60 + hash(i, 4, 9) * 380, col: BG_COLORS[Math.floor(hash(i, 5, 9) * BG_COLORS.length)],
-          ang: (hash(i, 6, 9) - 0.5) * 1.2, speed: 25 + hash(i, 7, 9) * 90, appear: 0.38 + (i / 46) * 0.5,
-          glyph: 'AGRQ&@?SK'.charAt(i % 9), maxA: 0.35 + hash(i, 8, 9) * 0.4
-        });
-      }
-    })();
-
-    function drawBackground() {
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, WW, VH);
-      const chaos = smooth(0.2, 0.7, prog);
-
-      // stage 1-2: grey "body text" columns scroll down like a magazine page
-      const calm = 1 - smooth(0.25, 0.6, prog);
-      if (calm > 0.01) {
-        ctx.save(); ctx.globalAlpha = 0.11 * calm; ctx.fillStyle = '#000';
-        [PL + 70, PL + PW - 350].forEach(function (cx0, c) {
-          for (let i = 0; i < 40; i++) {
-            const y = ((i * 46 + clock * 38 * (1 + c * 0.2)) % (VH + 140)) - 70;
-            ctx.fillRect(cx0, y, 220 * (0.55 + hash(i, c, 3) * 0.45), 9);
-          }
-        });
-        ctx.restore();
-      }
-
-      // stage 4+: faint decorative dingbats drift down everywhere (they cannot hurt you)
-      if (prog > 0.55) {
-        ctx.save();
-        for (let i = 0; i < 34; i++) {
-          const k = smooth(0.55 + (i % 7) * 0.04, 0.95, prog);
-          if (k < 0.02) continue;
-          const y = ((hash(i, 1, 5) * 1300 + clock * (60 + hash(i, 2, 5) * 120)) % 1300) - 200;
-          ctx.globalAlpha = 0.16 * k;
-          ctx.save(); ctx.translate(PL + hash(i, 3, 5) * PW, y); ctx.rotate(clock * (hash(i, 4, 5) - 0.5) + i);
-          drawShape(SHAPES[i % SHAPES.length], 40 + hash(i, 5, 5) * 90, '#000', false);
-          ctx.restore();
-        }
-        ctx.restore();
-      }
-
-      // stage 3+: the page fills up with colour
-      if (prog > 0.38) {
-        BG.forEach(function (b) {
-          const a = smooth(b.appear, b.appear + 0.12, prog) * b.maxA;
-          if (a < 0.01) return;
-          const y = ((b.y + clock * b.speed * (0.6 + prog)) % 1300) - 250;
-          const x = PL + b.x * PW;
-          ctx.save();
-          ctx.globalAlpha = a; ctx.fillStyle = b.col;
-          ctx.translate(x, y); ctx.rotate(b.ang + Math.sin(clock * 0.4 + b.x * 6) * 0.1 * chaos);
-          if (b.kind === 'rect') ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
-          else if (b.kind === 'circle') { ctx.beginPath(); ctx.arc(0, 0, b.h * 0.5, 0, Math.PI * 2); ctx.fill(); }
-          else if (b.kind === 'stripe') ctx.fillRect(-b.w, -14, b.w * 2, 28);
-          else { ctx.font = 'bold ' + Math.round(b.h * 2) + 'px ' + SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.glyph, 0, 0); }
-          ctx.restore();
-        });
-      }
-    }
-
-    function drawMagazine() {
-      const p = prog, st = stage;
-      const chaos = smooth(0.2, 0.75, p);
-      const symP = clamp((p - 0.6) / 0.3, 0, 1);
-      const pages = ['01', '02', '203', '??', '∞'];
-      drawMagText('ISSUE 001  ·  DESIGN & CULTURE  ·  EXCLUSIVE INTERVIEW  ·  A PARODY  ·  PAGE ' + pages[st - 1],
-        PL + PW - 30, 44, 15, { align: 'right', weight: '600', spacing: 1.6, chaos: chaos * 0.8, symP: symP * 0.4, seed: 1, color: '#444', halo: chaos > 0.3 });
-      drawMagText('AN INTERVIEW WITH DAVID CARSON', CX, 125, 46, { chaos: chaos, symP: symP, seed: 2, spacing: 1, halo: chaos > 0.3 });
-      ctx.save(); ctx.globalAlpha = 1 - chaos; ctx.fillStyle = '#000'; ctx.fillRect(CX - 330, 140, 660, 1.5); ctx.restore();
-      if (st === 1) drawMagText('Design should challenge the way we see and understand information.', CX, 172, 22, { style: 'italic', weight: 'normal', seed: 3, color: '#222' });
-    }
-
-    function drawPhrase() {
-      if (!phrase) return;
-      const k = phrase.age / phrase.life, a = Math.sin(clamp(k, 0, 1) * Math.PI);
-      let fs = 96;
-      const w = fs * 0.62 * phrase.text.length;
-      if (w > PW * 0.92) fs *= PW * 0.92 / w;
-      const chaos = smooth(0.2, 0.9, prog) * 1.1, symP = stage >= 4 ? clamp((prog - 0.6) / 0.35, 0, 1) * 0.6 : 0;
-      ctx.save();
-      ctx.globalAlpha = 0.9 * a;
-      drawMagText(phrase.text, CX, 520, fs, { chaos: chaos, symP: symP, seed: Math.floor(clock * 2), halo: true, color: stage >= 3 ? '#000' : '#111' });
-      ctx.restore();
-    }
-
-    // ---------- Drawing: rocket, HUD ----------
-    function drawHeart(x, y, s, color) {
-      ctx.save(); ctx.translate(x, y); ctx.fillStyle = color; ctx.beginPath();
+    function drawHeart(x, y, s, filled) {
+      ctx.save(); ctx.translate(x, y); ctx.beginPath();
       ctx.moveTo(0, s * 0.35);
       ctx.bezierCurveTo(-s * 0.9, -s * 0.2, -s * 0.5, -s * 0.8, 0, -s * 0.35);
       ctx.bezierCurveTo(s * 0.5, -s * 0.8, s * 0.9, -s * 0.2, 0, s * 0.35);
-      ctx.fill(); ctx.restore();
+      ctx.fillStyle = '#000'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5;
+      if (filled) ctx.fill(); else ctx.stroke();
+      ctx.restore();
     }
 
     function drawShip() {
-      const blink = invuln > 0 && Math.floor(invuln * 14) % 2 === 0;
-      if (blink) return;
+      if (invuln > 0 && Math.floor(invuln * 14) % 2 === 0) return;
       ctx.save();
       ctx.translate(ship.x, ship.y);
       ctx.rotate(ship.tilt);
       const flick = 0.75 + Math.random() * 0.5, thrust = state === 'escaping' ? 2.2 : 1;
-      // flame
-      ctx.fillStyle = '#e93524';
-      ctx.beginPath(); ctx.moveTo(-6, 22); ctx.lineTo(0, 22 + 22 * flick * thrust); ctx.lineTo(6, 22); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffe600';
-      ctx.beginPath(); ctx.moveTo(-3, 22); ctx.lineTo(0, 22 + 12 * flick * thrust); ctx.lineTo(3, 22); ctx.closePath(); ctx.fill();
-      // body (white outline first so it stays visible on colourful backgrounds)
-      function body() {
-        ctx.beginPath();
-        ctx.moveTo(0, -30);
-        ctx.quadraticCurveTo(12, -14, 11, 12);
-        ctx.lineTo(20, 26); ctx.lineTo(8, 22); ctx.lineTo(-8, 22); ctx.lineTo(-20, 26); ctx.lineTo(-11, 12);
-        ctx.quadraticCurveTo(-12, -14, 0, -30);
-        ctx.closePath();
-      }
-      body(); ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.stroke();
-      body(); ctx.fillStyle = '#000'; ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.beginPath(); ctx.moveTo(-6, 24); ctx.lineTo(0, 24 + 22 * flick * thrust); ctx.lineTo(6, 24); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0, -30);
+      ctx.quadraticCurveTo(12, -14, 11, 12);
+      ctx.lineTo(20, 26); ctx.lineTo(8, 22); ctx.lineTo(-8, 22); ctx.lineTo(-20, 26); ctx.lineTo(-11, 12);
+      ctx.quadraticCurveTo(-12, -14, 0, -30);
+      ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -6, 5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e93524'; ctx.fillRect(-8, 12, 16, 3);
       ctx.restore();
     }
 
     function drawHUD() {
-      const y0 = VH - HUD_H;
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, y0, WW, HUD_H);
-      const sym = stage >= 5 ? clamp((prog - 0.8) / 0.12, 0, 1) : 0;     // in the last stage even the instructions turn into symbols
-      const o = { family: PIXEL, weight: 'normal', align: 'left', color: '#fff', spacing: 2, chaos: stage >= 4 ? 0.3 * sym : 0, symP: sym * 0.75, seed: 40 };
-      drawMagText('LIVES', PL + 20, y0 + 36, 30, o);
-      for (let i = 0; i < LIVES; i++) drawHeart(PL + 130 + i * 40, y0 + 26, 15, i < lives ? '#e93524' : '#444');
-      // progress bar
-      const bw = Math.min(560, PW * 0.34), bx = CX - bw / 2, by = y0 + 14;
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(bx, by, bw, 24);
-      ctx.fillStyle = '#fff'; ctx.fillRect(bx + 4, by + 4, (bw - 8) * prog, 16);
-      for (let i = 1; i < 5; i++) { ctx.fillStyle = '#000'; ctx.fillRect(bx + bw * STAGE_AT[i] - 1, by + 4, 2, 16); }
-      drawMagText('STAGE ' + stage + '/5', bx - 18, y0 + 36, 28, Object.assign({}, o, { align: 'right', seed: 41 }));
-      drawMagText(STAGE_NAMES[stage - 1], PL + PW - 20, y0 + 36, 28, Object.assign({}, o, { align: 'right', seed: 42 }));
-    }
-
-    function drawBanner() {
-      if (banner <= 0 || state !== 'playing') return;
-      const a = Math.min(1, banner / 0.5, (2.6 - banner) / 0.3 + 0.001);
-      const chaos = smooth(0.2, 0.8, prog), symP = stage >= 5 ? 0.35 : 0;
-      ctx.save();
-      ctx.globalAlpha = clamp(a, 0, 1);
-      drawMagText('STAGE ' + stage, CX, 330, 34, { family: PIXEL, weight: 'normal', spacing: 6, chaos: chaos * 0.5, seed: 50, halo: true });
-      drawMagText(STAGE_NAMES[stage - 1], CX, 392, 60, { chaos: chaos, symP: symP, seed: 51 + stage, halo: true, spacing: 2 });
-      ctx.restore();
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(PL + 10, 14, 130, 46);                         // plain white backing so the hearts stay readable
+      ctx.fillRect(CX - Math.min(520, PW * 0.34) / 2 - 8, 16, Math.min(520, PW * 0.34) + 16, 34);
+      for (let i = 0; i < LIVES; i++) drawHeart(PL + 34 + i * 38, 36, 14, i < lives);
+      const bw = Math.min(520, PW * 0.34), bx = CX - bw / 2, by = 26;
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeRect(bx, by, bw, 18);
+      ctx.fillStyle = '#000'; ctx.fillRect(bx + 4, by + 4, (bw - 8) * prog, 10);
     }
 
     function draw() {
@@ -829,35 +614,16 @@
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
 
-      drawBackground();
-      drawMagazine();
-      drawPhrase();
-
-      // warning markers for the big pieces that are about to come in
-      queue.forEach(function (q) {
-        if (!q.o.big || q.t - clock > 0.9) return;
-        ctx.fillStyle = '#e93524';
-        const x = q.o.x0, pulse = 0.5 + 0.5 * Math.sin(clock * 20);
-        ctx.globalAlpha = 0.5 + 0.5 * pulse;
-        ctx.beginPath(); ctx.moveTo(x - 16, 10); ctx.lineTo(x + 16, 10); ctx.lineTo(x, 40); ctx.closePath(); ctx.fill();
-        ctx.globalAlpha = 1;
-      });
-
-      const halo = prog > 0.3;
-      obstacles.forEach(function (o) { drawItem(o.it, o.x, o.y, o.ang, 1, halo); });
-
+      obstacles.forEach(drawObstacle);
       if (state === 'playing' || state === 'escaping') drawShip();
-
       sparks.forEach(function (p) {
         ctx.globalAlpha = 1 - p.age / p.life;
-        ctx.fillStyle = p.color;
+        ctx.fillStyle = '#000';
         ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
       });
       ctx.globalAlpha = 1;
-
-      drawBanner();
       drawHUD();
-      if (flash > 0) { ctx.fillStyle = 'rgba(233,53,36,' + (flash * 0.35) + ')'; ctx.fillRect(0, 0, WW, VH); }
+      if (flash > 0) { ctx.fillStyle = 'rgba(0,0,0,' + (flash * 0.28) + ')'; ctx.fillRect(0, 0, WW, VH); }
     }
 
     // ---------- Main loop ----------
@@ -868,21 +634,17 @@
       if (state === 'playing' || state === 'escaping') update(dt);
       else if (state === 'dying') {
         dyingAge += dt;
-        update2(dt);
+        calm(dt);
         if (dyingAge >= 0.9) finishLose();
-      } else {
-        // intro / won / lost: keep things moving a little so the page feels alive
-        update2(dt);
-      }
+      } else calm(dt);
       draw();
       requestAnimationFrame(frame);
     }
-    // gentle animation without game logic (used on the intro, death and end screens)
-    function update2(dt) {
+    function calm(dt) {       // keep things moving a little on the intro, death and end screens
       clock += dt;
       sparks.forEach(function (p) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 700 * dt; });
       sparks = sparks.filter(function (p) { return p.age < p.life; });
-      obstacles.forEach(function (o) { o.age += dt; o.y += o.vy * dt * 0.3; o.ang += o.spin * dt; });
+      if (state !== 'dying') obstacles.forEach(function (o) { o.y += o.vy * dt * 0.15; });
       shake = Math.max(0, shake - 40 * dt);
       flash = Math.max(0, flash - 3.2 * dt);
     }
@@ -906,10 +668,13 @@
     window.addEventListener('blur', function () { for (const k in keys) keys[k] = false; });
     window.addEventListener('resize', resize);
 
-    // ---------- Start (waits briefly for the pixel font used by the arcade bar) ----------
+    // ---------- Start ----------
     function init() {
       resize();
-      ship.x = CX; ship.y = VH - HUD_H - 120;
+      ship.x = CX; ship.y = VH - 120;
+      lastGap = CX;
+      // the intro screen shows a few paragraphs already on the page behind the pop-up
+      stage = 1; prog = 0;
       last = performance.now();
       requestAnimationFrame(frame);
     }

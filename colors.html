@@ -160,14 +160,14 @@
 
     const VH = 900;                                   // the game world is always 900 units tall (it scales to your screen)
     const ROUNDS = 6;                                 // how many rounds to win
-    const ROUND_TIME   = [12, 11, 10, 10, 9, 9];      // seconds you get in each round
-    const KNIGHTS      = [6, 8, 10, 12, 14, 16];      // how many knights in each round
-    const ROWS         = [2, 2, 2, 3, 3, 3];          // how many rows they stand in
-    const HUE_DIFF     = [62, 40, 26, 18, 13, 10];    // how different the odd shield's hue is (degrees, smaller = harder)
+    const ROUND_TIME   = [14, 14, 13, 13, 12, 12];    // seconds you get in each round
+    const KNIGHTS      = [12, 18, 24, 30, 38, 44];    // how many knights in each round
+    const ROWS         = [3, 3, 4, 4, 5, 5];          // how many rows they stand in
+    const HUE_DIFF     = [50, 30, 20, 14, 10, 7];     // how different the odd shield's hue is (degrees, smaller = harder)
     const SHIELD_SAT   = 64, SHIELD_LIT = 52;         // saturation and lightness of every shield (percent)
-    const WRONG_PENALTY = 2;                          // seconds lost for shooting the wrong knight
+    const WRONG_PENALTY = 2.5;                          // seconds lost for shooting the wrong knight
     const SHOT_COOLDOWN = 0.34;                       // seconds between shots
-    const WARN_AT = 0.38;                             // when this fraction of the time is left, the knights get restless
+    const WARN_AT = 0.4;                             // when this fraction of the time is left, the knights get restless
     const CHARGE_TIME = 1.25;                         // how long the final charge takes
 
     // ---------- Setup ----------
@@ -249,8 +249,9 @@
 
     // ---------- Knights ----------
     const ROW_LAYOUT = {
-      2: { y: [575, 735], s: [0.88, 1.08] },
-      3: { y: [520, 630, 745], s: [0.74, 0.9, 1.06] }
+      3: { y: [515, 630, 750], s: [0.72, 0.88, 1.04] },
+      4: { y: [480, 570, 665, 765], s: [0.6, 0.74, 0.88, 1.02] },
+      5: { y: [460, 535, 615, 700, 788], s: [0.52, 0.64, 0.77, 0.9, 1.02] }
     };
     function rowCounts(n, rows) {
       const out = [], base = Math.floor(n / rows);
@@ -302,88 +303,102 @@
       ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
       ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
     }
-    function shieldPath() {
-      ctx.beginPath();
-      ctx.moveTo(-30, -138); ctx.lineTo(30, -138); ctx.lineTo(30, -102);
-      ctx.quadraticCurveTo(30, -72, 0, -54); ctx.quadraticCurveTo(-30, -72, -30, -102); ctx.closePath();
+    // ---- Pixel-art knight: 17 x 26 pixels. # black, w white, o shield outline, S shield color ----
+    const SPR_BODY = [
+      '.......###.......',
+      '......#####......',
+      '.....#wwwww#.....',
+      '.....#wwwww#.....',
+      '.....#w###w#.....',
+      '.....#wwwww#.....',
+      '.....#wwwww#.....',
+      '......#www#......',
+      '...###########...',
+      '..#wwwwwwwwwww#..',
+      '.#wooooooooooow#.',
+      '.#woSSSSSSSSSow#.',
+      '.#woSSSSSSSSSow#.',
+      '..#oSSSSSSSSSo#..',
+      '...oSSSSSSSSSo...',
+      '...oSSSSSSSSSo...',
+      '....oSSSSSSSo....',
+      '....oSSSSSSSo....',
+      '.....oSSSSSo.....',
+      '......oSSSo......',
+      '.......oSo.......',
+      '........o........'
+    ];
+    const SPR_W = 17, SPR_H = 26, CELL = 6;
+    const sprCache = {};
+    // frame 0: standing, 1: left foot up, 2: right foot up.  hasShield false = shield knocked off
+    function getSprite(color, frame, hasShield) {
+      const key = color + '|' + frame + '|' + hasShield;
+      if (sprCache[key]) return sprCache[key];
+      const c = document.createElement('canvas'); c.width = SPR_W; c.height = SPR_H;
+      const g = c.getContext('2d');
+      function px(x, y, col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
+      for (let y = 0; y < SPR_BODY.length; y++) for (let x = 0; x < SPR_W; x++) {
+        const ch = SPR_BODY[y][x];
+        if (ch === '#') px(x, y, '#000');
+        else if (ch === 'w') px(x, y, '#fff');
+        else if (ch === 'o') px(x, y, hasShield ? '#000' : '#fff');
+        else if (ch === 'S') px(x, y, hasShield ? color : '#fff');
+      }
+      if (!hasShield) { g.fillStyle = '#000'; g.fillRect(3, 21, 11, 1); }
+      [[4, frame === 1 ? 1 : 0], [9, frame === 2 ? 1 : 0]].forEach(function (leg) {
+        const lx = leg[0], up = leg[1];
+        for (let y = 22 - up; y <= 25 - up; y++) {
+          if (y === 25 - up) { g.fillStyle = '#000'; g.fillRect(lx, y, 4, 1); }
+          else { px(lx, y, '#000'); px(lx + 1, y, '#fff'); px(lx + 2, y, '#fff'); px(lx + 3, y, '#000'); }
+        }
+      });
+      sprCache[key] = c;
+      return c;
     }
-    function drawShield(color) {
-      shieldPath(); ctx.fillStyle = color; ctx.fill();
-      ctx.save(); shieldPath(); ctx.clip();
-      ctx.fillStyle = 'rgba(255,255,255,0.13)';                     // same soft highlight on every shield
-      ctx.beginPath(); ctx.moveTo(-30, -138); ctx.lineTo(2, -138); ctx.lineTo(-30, -70); ctx.closePath(); ctx.fill();
-      ctx.restore();
-      shieldPath(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#25272c'; ctx.stroke();
-      ctx.save(); ctx.scale(0.8, 0.8); ctx.translate(0, -17); shieldPath();
-      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.stroke(); ctx.restore();
+    function drawShield(color) {                    // just the shield, centered on its middle (used when it flies off)
+      const spr = getSprite(color, 0, true);
+      ctx.drawImage(spr, 3, 10, 11, 12, -5.5 * CELL, -6 * CELL, 11 * CELL, 12 * CELL);
     }
 
-    const STEEL = '#9ba1ab', STEEL_D = '#5f6570', STEEL_L = '#c3c8d0', INK = '#2a2d33';
-    // Draws one knight standing with feet at (0,0), facing you. Everything is neutral grey except the shield.
+    // Draws one knight standing with feet at (0,0), facing you.
     function drawKnight(k, o) {
       ctx.save();
       ctx.translate(o.x, o.y);
-      ctx.fillStyle = 'rgba(0,0,0,0.2)';
-      ctx.beginPath(); ctx.ellipse(0, 3 * o.sc, 50 * o.sc * (1 - o.hop * 0.003), 10 * o.sc, 0, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      ctx.fillRect(-46 * o.sc, -2 * o.sc, 92 * o.sc, 9 * o.sc);
       ctx.translate(0, -o.hop * o.sc);
       ctx.scale(o.sc, o.sc);
       ctx.rotate(o.fall + o.lean);
-      ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = INK;
-
-      // legs
-      const sw = Math.sin(o.run) * 0.55;
-      for (let side = -1; side <= 1; side += 2) {
-        ctx.save(); ctx.translate(side * 13, -64); ctx.rotate(side * sw * (o.run ? 1 : 0));
-        ctx.fillStyle = STEEL_D; rr(-9, 0, 18, 62, 4); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = INK; rr(-11, 52, 24, 12, 4); ctx.fill();
-        ctx.restore();
-      }
-      // sword (held at the side)
-      ctx.save(); ctx.translate(-47, -108); ctx.rotate(-0.12 + (o.sword || 0));
-      ctx.fillStyle = '#dde1e8'; ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-4, -72); ctx.lineTo(0, -82); ctx.lineTo(4, -72); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = STEEL_D; rr(-13, -2, 26, 6, 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = INK; rr(-3, 4, 6, 16, 2); ctx.fill();
-      ctx.restore();
-      // torso + belt
-      ctx.fillStyle = STEEL; rr(-33, -134, 66, 76, 11); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = STEEL_L; rr(-27, -128, 12, 58, 5); ctx.fill();
-      ctx.fillStyle = STEEL_D; ctx.fillRect(-33, -72, 66, 9); ctx.strokeRect(-33, -72, 66, 9);
-      // shoulders
-      ctx.fillStyle = STEEL_L;
-      [-36, 36].forEach(function (sx) { ctx.beginPath(); ctx.arc(sx, -122, 13, 0, 6.2832); ctx.fill(); ctx.stroke(); });
-      // helmet
-      ctx.fillStyle = STEEL_L;
-      ctx.beginPath(); ctx.moveTo(-19, -134); ctx.lineTo(-19, -160); ctx.arc(0, -160, 19, Math.PI, 0); ctx.lineTo(19, -134); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = INK; ctx.fillRect(-14, -158, 28, 6);
-      ctx.fillRect(-1.5, -152, 3, 18);
-      ctx.fillStyle = '#3a3d44'; ctx.beginPath(); ctx.ellipse(0, -182, 6, 11, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
-      // shield (the only color on the whole knight)
-      if (k.shield) {
-        ctx.save(); ctx.translate(o.shieldKick || 0, 0); drawShield(k.color); ctx.restore();
-      }
+      let frame = 0;
+      if (o.run) { const m = Math.floor(o.run / 1.9) % 4; frame = m === 1 ? 1 : (m === 3 ? 2 : 0); }
+      else if (!k.dead) frame = (Math.floor((clock + k.phase) * 2) % 2) ? 1 : 0;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(getSprite(k.color, frame, k.shield), -SPR_W * CELL / 2, -SPR_H * CELL, SPR_W * CELL, SPR_H * CELL);
       ctx.restore();
     }
 
     // ---------- Scene ----------
     const HORIZON = 408;
-    function drawScene(urgency) {
-      // everything is neutral grey so the shield colors are judged fairly
-      ctx.fillStyle = '#d3d3d3'; ctx.fillRect(0, 0, WW, HORIZON);
-      ctx.fillStyle = '#dcdcdc';
-      for (let i = -3; i <= 3; i++) {                               // tall arched windows
-        const wx = CX + i * 250 + 125 - 125, ww = 118;
-        if (Math.abs(i) < 7) {
-          ctx.beginPath(); ctx.moveTo(wx - ww / 2, HORIZON - 40); ctx.lineTo(wx - ww / 2, 120);
-          ctx.arc(wx, 120, ww / 2, Math.PI, 0); ctx.lineTo(wx + ww / 2, HORIZON - 40); ctx.closePath(); ctx.fill();
+    function drawScene() {
+      // pure black / white / light grey, so the shield colors are the only color on screen
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, WW, VH);
+      ctx.fillStyle = '#000';
+      for (let i = -4; i <= 4; i++) {                               // pixel arrow-slit windows
+        const wx = CX + i * 260;
+        ctx.fillRect(wx - 56, 150, 112, HORIZON - 40 - 150);
+        ctx.fillRect(wx - 44, 138, 88, 12); ctx.fillRect(wx - 32, 126, 64, 12); ctx.fillRect(wx - 20, 114, 40, 12);
+        ctx.fillStyle = '#fff'; ctx.fillRect(wx - 6, 160, 12, 150); ctx.fillStyle = '#000';
+      }
+      ctx.fillRect(0, HORIZON - 10, WW, 10);
+      for (let r = 0; r < 9; r++) {                                 // checker floor in perspective
+        const y0 = HORIZON + Math.pow(r / 9, 1.7) * (VH - HORIZON), y1 = HORIZON + Math.pow((r + 1) / 9, 1.7) * (VH - HORIZON);
+        const w0 = 40 + 300 * (y0 - HORIZON) / (VH - HORIZON), w1 = 40 + 300 * (y1 - HORIZON) / (VH - HORIZON);
+        for (let j = -16; j < 16; j++) {
+          if ((r + j) & 1) continue;
+          ctx.fillStyle = '#e4e4e4';
+          ctx.beginPath(); ctx.moveTo(CX + j * w0, y0); ctx.lineTo(CX + (j + 1) * w0, y0); ctx.lineTo(CX + (j + 1) * w1, y1); ctx.lineTo(CX + j * w1, y1); ctx.closePath(); ctx.fill();
         }
       }
-      ctx.strokeStyle = 'rgba(0,0,0,0.07)'; ctx.lineWidth = 2;        // stone blocks
-      for (let y = 40; y < HORIZON; y += 56) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WW, y); ctx.stroke(); }
-      ctx.fillStyle = '#b9b9b9'; ctx.fillRect(0, HORIZON, WW, VH - HORIZON);
-      ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(0, HORIZON - 14, WW, 14);
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;  // floor lines toward the horizon
-      for (let i = -14; i <= 14; i++) { ctx.beginPath(); ctx.moveTo(CX + i * 60, HORIZON); ctx.lineTo(CX + i * 340, VH + 20); ctx.stroke(); }
-      for (let i = 1; i < 8; i++) { const y = HORIZON + Math.pow(i / 8, 1.8) * (VH - HORIZON); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WW, y); ctx.stroke(); }
     }
 
     // ---------- Knight animation state ----------
@@ -430,7 +445,7 @@
       for (let i = 0; i < knights.length; i++) {
         const k = knights[i]; if (k.dead) continue;
         const p = knightPose(k), lx = (mx - p.x) / p.sc, ly = (my - p.y) / p.sc;
-        if (lx > -44 && lx < 44 && ly > -196 && ly < 4) { if (!best || k.y > best.y) best = k; }
+        if (lx > -52 && lx < 52 && ly > -162 && ly < 6) { if (!best || k.y > best.y) best = k; }
       }
       return best;
     }
@@ -481,7 +496,7 @@
       if (k.isOdd) {
         // CORRECT
         lastShotWrong = false; hitKnight = k; k.dead = true; k.shield = false;
-        const sx = p.x, sy = p.y - 96 * p.sc;
+        const sx = p.x, sy = p.y - 60 * p.sc;
         flyers.push({ x: sx, y: sy, vx: rand(-120, 120), vy: -520, rot: 0, vr: rand(-9, 9), sc: p.sc, color: k.color, age: 0 });
         addParticles(sx, sy, 34, { min: 120, max: 560, up: 220, l0: 0.6, l1: 1.2, s0: 5, s1: 12, colors: [k.color, k.color, '#ffffff', '#2a2d33'] });
         shake = 14; flashW = 0.45;
@@ -494,9 +509,9 @@
         lastShotWrong = true; k.hitFlash = 1;
         timeLeft -= WRONG_PENALTY;
         shake = 10;
-        addParticles(bx, by, 16, { min: 120, max: 420, up: 120, l0: 0.25, l1: 0.5, s0: 2, s1: 5, colors: ['#fff6c8', '#ffd24a', '#ffffff'] });
-        addFloat('-' + WRONG_PENALTY + 's', p.x, p.y - 190 * p.sc, '#c4161c', 54);
-        floats.push({ text: '✕', x: p.x + 6, y: p.y - 96 * p.sc, age: 0, life: 0.8, color: '#000', size: 70 });
+        addParticles(bx, by, 16, { min: 120, max: 420, up: 120, l0: 0.25, l1: 0.5, s0: 2, s1: 5, colors: ['#000', '#555', '#fff'] });
+        addFloat('-' + WRONG_PENALTY + 's', p.x, p.y - 172 * p.sc, '#000', 54);
+        floats.push({ text: '✕', x: p.x + 4, y: p.y - 60 * p.sc, age: 0, life: 0.8, color: '#000', size: 70 });
         SND.wrong();
         if (timeLeft <= 0) startCharge();
       }
@@ -506,7 +521,7 @@
       phase = 'charging'; phaseT = 0; timeLeft = 0; lastRumble = 0;
       document.body.classList.remove('aiming');
       SND.horn();
-      addFloat('CHARGE!', CX, 300, '#c4161c', 96);
+      addFloat('CHARGE!', CX, 300, '#000', 96);
     }
 
     function finishLose() {
@@ -603,7 +618,7 @@
       ctx.fillStyle = '#fff'; ctx.fillRect(bx - 4, by - 4, bw + 8, 34);
       ctx.strokeStyle = '#000'; ctx.lineWidth = 4; ctx.strokeRect(bx, by, bw, 26);
       const urg = clamp(1 - timeLeft / (roundTotal * WARN_AT), 0, 1), pulse = urg > 0 ? (Math.sin(clock * (8 + urg * 14)) * 0.5 + 0.5) : 0;
-      ctx.fillStyle = urg > 0 ? 'rgb(' + Math.round(40 + pulse * 150) + ',10,15)' : '#000';
+      ctx.fillStyle = pulse > 0.5 ? '#000' : '#6a6a6a';
       ctx.fillRect(bx + 4, by + 4, (bw - 8) * frac, 18);
       // round pips
       for (let i = 0; i < ROUNDS; i++) {
@@ -619,17 +634,16 @@
       ctx.translate(CX, VH + 26);
       ctx.rotate(bow.ang + Math.PI / 2);
       ctx.translate(0, bow.recoil * 22);
-      ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = INK;
-      ctx.fillStyle = '#4b4f58'; rr(-14, -70, 28, 150, 8); ctx.fill(); ctx.stroke();          // stock
-      ctx.fillStyle = '#6d7480'; rr(-6, -96, 12, 60, 4); ctx.fill(); ctx.stroke();            // rail
-      ctx.lineWidth = 10; ctx.strokeStyle = '#2f3238'; ctx.lineCap = 'round';                 // bow limbs
-      ctx.beginPath(); ctx.moveTo(-86, -34); ctx.quadraticCurveTo(0, -88 + bow.recoil * 10, 86, -34); ctx.stroke();
-      ctx.lineWidth = 2.5; ctx.strokeStyle = '#e9e9e9';                                        // string
-      ctx.beginPath(); ctx.moveTo(-86, -34); ctx.lineTo(0, -34 + 26 * (1 - bow.recoil)); ctx.lineTo(86, -34); ctx.stroke();
-      if (bow.recoil < 0.4 && !(bolt && phase === 'flying')) {                                 // loaded bolt
-        ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.fillStyle = '#dde1e8';
-        ctx.beginPath(); ctx.moveTo(0, -60); ctx.lineTo(0, -108); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(-6, -104); ctx.lineTo(0, -122); ctx.lineTo(6, -104); ctx.closePath(); ctx.fill(); ctx.stroke();
+      function blk(x, y, w, h) { ctx.fillStyle = '#fff'; ctx.fillRect(x - 4, y - 4, w + 8, h + 8); ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); }
+      blk(-12, -64, 24, 150);                                       // stock
+      blk(-6, -96, 12, 40);                                         // rail
+      blk(-72, -44, 144, 12);                                       // bow arms (blocky)
+      blk(-84, -62, 14, 30); blk(70, -62, 14, 30);
+      ctx.fillStyle = '#000'; ctx.fillRect(-72, -38 + 22 * (1 - bow.recoil) - 2, 3, 3);
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 3;                  // string
+      ctx.beginPath(); ctx.moveTo(-78, -60); ctx.lineTo(0, -34 + 26 * (1 - bow.recoil)); ctx.lineTo(78, -60); ctx.stroke();
+      if (bow.recoil < 0.4 && !(bolt && phase === 'flying')) {      // loaded bolt
+        blk(-3, -112, 6, 52); blk(-9, -118, 18, 8);
       }
       ctx.restore();
     }
@@ -637,42 +651,43 @@
     function drawBolt() {
       if (!bolt) return;
       if (phase === 'flying') {
-        const p = clamp(bolt.t / bolt.dur, 0, 1), e = p;
-        const hx = bolt.x0 + (bolt.x1 - bolt.x0) * e, hy = bolt.y0 + (bolt.y1 - bolt.y0) * e;
+        const p = clamp(bolt.t / bolt.dur, 0, 1);
+        const hx = bolt.x0 + (bolt.x1 - bolt.x0) * p, hy = bolt.y0 + (bolt.y1 - bolt.y0) * p;
         const a = Math.atan2(bolt.y1 - bolt.y0, bolt.x1 - bolt.x0);
         ctx.save(); ctx.translate(hx, hy); ctx.rotate(a);
-        ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-120, 0); ctx.lineTo(-30, 0); ctx.stroke();
-        ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.beginPath(); ctx.moveTo(-46, 0); ctx.lineTo(0, 0); ctx.stroke();
-        ctx.fillStyle = '#dde1e8'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(18, 0); ctx.lineTo(0, 7); ctx.closePath(); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(-130, -2, 90, 4);
+        ctx.fillStyle = '#fff'; ctx.fillRect(-52, -7, 64, 14);
+        ctx.fillStyle = '#000'; ctx.fillRect(-48, -3, 52, 6); ctx.fillRect(4, -8, 8, 16); ctx.fillRect(12, -4, 8, 8);
         ctx.restore();
-      } else if (bolt.stick !== undefined) {    // a missed bolt stays stuck in the wall / floor for a moment
+      } else if (bolt.stick !== undefined) {
         const a = Math.atan2(bolt.y1 - bolt.y0, bolt.x1 - bolt.x0);
         ctx.save(); ctx.globalAlpha = clamp(bolt.stick * 2.5, 0, 1); ctx.translate(bolt.x1, bolt.y1); ctx.rotate(a);
-        ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-50, 0); ctx.lineTo(0, 0); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(-50, 0); ctx.lineTo(-58, -7); ctx.moveTo(-50, 0); ctx.lineTo(-58, 7); ctx.stroke();
+        ctx.fillStyle = '#000'; ctx.fillRect(-50, -3, 50, 6); ctx.fillRect(-58, -8, 8, 16);
         ctx.restore();
       }
     }
 
     function drawCrosshair() {
       if (!(phase === 'live' || phase === 'flying' || phase === 'hitpause' || phase === 'entering' || phase === 'leaving')) return;
-      const over = !!mouse.over, r = (over ? 17 : 24) + mouse.kick * 14 + Math.sin(clock * 3) * 0.8;
-      ctx.save(); ctx.translate(mouse.x, mouse.y); ctx.rotate(mouse.kick * 0.6);
-      [[7, '#fff'], [3.2, '#000']].forEach(function (st) {
-        ctx.lineWidth = st[0]; ctx.strokeStyle = st[1]; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.2832); ctx.stroke();
-        ctx.beginPath();
-        for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; ctx.moveTo(Math.cos(a) * (r - 8), Math.sin(a) * (r - 8)); ctx.lineTo(Math.cos(a) * (r + 14), Math.sin(a) * (r + 14)); }
-        ctx.stroke();
-      });
-      ctx.fillStyle = '#000'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 3, 0, 6.2832); ctx.fill(); ctx.stroke();
+      const over = !!mouse.over, r = Math.round(((over ? 15 : 22) + mouse.kick * 14) / 2) * 2;
+      ctx.save(); ctx.translate(Math.round(mouse.x), Math.round(mouse.y));
+      function bars(col, grow) {
+        ctx.fillStyle = col; const g = grow, t = 4 + g * 2;
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {          // four corner brackets
+          ctx.fillRect(c[0] * r - (c[0] > 0 ? 14 : 0) - g, c[1] * r - (c[1] > 0 ? 0 : 0) - g + (c[1] > 0 ? 0 : 0), 14 + g * 2, t);
+          ctx.fillRect(c[0] * r - (c[0] > 0 ? 4 : 0) - g, c[1] * r - (c[1] > 0 ? 14 : 0) - g, t, 14 + g * 2);
+        });
+        ctx.fillRect(-2 - g, -2 - g, 4 + g * 2, 4 + g * 2);                   // center dot
+        ctx.fillRect(-r - 14 - g, -2 - g, 10 + g * 2, 4 + g * 2); ctx.fillRect(r + 4 - g, -2 - g, 10 + g * 2, 4 + g * 2);   // side ticks
+        ctx.fillRect(-2 - g, -r - 14 - g, 4 + g * 2, 10 + g * 2); ctx.fillRect(-2 - g, r + 4 - g, 4 + g * 2, 10 + g * 2);
+      }
+      bars('#fff', 2); bars('#000', 0);
       ctx.restore();
     }
 
     function draw() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#d3d3d3'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
       ctx.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
       if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       ctx.lineCap = 'round';
@@ -682,12 +697,12 @@
       const list = knights.slice().sort(function (a, b) { return a.y - b.y; });
       list.forEach(function (k) { drawKnight(k, Object.assign({ x: 0, y: 0, sc: 1 }, knightPose(k))); });
 
-      flyers.forEach(function (f) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.sc, f.sc); ctx.translate(0, 96); ctx.lineJoin = 'round'; drawShield(f.color); ctx.restore(); });
+      flyers.forEach(function (f) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.sc, f.sc); ctx.imageSmoothingEnabled = false; drawShield(f.color); ctx.restore(); });
       particles.forEach(function (p) {
         ctx.globalAlpha = clamp(1 - p.age / p.life, 0, 1);
         ctx.fillStyle = p.color;
         if (p.shape === 'dust') { ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1 + p.age), 0, 6.2832); ctx.fill(); }
-        else { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6); ctx.restore(); }
+        else { const q = Math.max(4, Math.round(p.size / 4) * 4); ctx.fillRect(Math.round(p.x / 4) * 4, Math.round(p.y / 4) * 4, q, q); }
       });
       ctx.globalAlpha = 1;
       drawBolt();
@@ -699,11 +714,11 @@
         if (urg > 0) {
           const g = ctx.createRadialGradient(CX, VH / 2, VH * 0.45, CX, VH / 2, VH * 0.95);
           const pulse = Math.sin(clock * (7 + urg * 12)) * 0.5 + 0.5;
-          g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, 'rgba(120,0,0,' + (urg * (0.22 + pulse * 0.2)) + ')');
+          g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,' + (urg * (0.2 + pulse * 0.25)) + ')');
           ctx.fillStyle = g; ctx.fillRect(-50, -50, WW + 100, VH + 100);
         }
       }
-      if (flashR > 0) { ctx.fillStyle = 'rgba(160,0,0,' + (flashR * 0.5) + ')'; ctx.fillRect(-50, -50, WW + 100, VH + 100); }
+      if (flashR > 0) { ctx.fillStyle = 'rgba(0,0,0,' + (flashR * 0.55) + ')'; ctx.fillRect(-50, -50, WW + 100, VH + 100); }
       if (flashW > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (flashW * 0.6) + ')'; ctx.fillRect(-50, -50, WW + 100, VH + 100); }
 
       floats.forEach(function (f) {
